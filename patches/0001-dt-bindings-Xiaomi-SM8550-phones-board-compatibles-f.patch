@@ -1,0 +1,200 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 00:00:00 +0000
+Subject: [PATCH 01/14] dt-bindings: Xiaomi SM8550 phones: board compatibles,
+ fuxi panel, ST FTM5 touchscreen
+
+Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnxx/xiaomi13-fuxi-linux-ubuntu26.10-kernel7.3 (commit 0684649), unchanged.
+
+Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+---
+ .../devicetree/bindings/arm/qcom.yaml         |  2 +
+ .../panel/xiaomi,fuxi-m3-38-0c-0a.yaml        | 74 ++++++++++++++++++
+ .../bindings/input/touchscreen/st,ftm5.yaml   | 77 +++++++++++++++++++
+ 3 files changed, 153 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/display/panel/xiaomi,fuxi-m3-38-0c-0a.yaml
+ create mode 100644 Documentation/devicetree/bindings/input/touchscreen/st,ftm5.yaml
+
+diff --git a/Documentation/devicetree/bindings/arm/qcom.yaml b/Documentation/devicetree/bindings/arm/qcom.yaml
+index 121ca557c..ae96dd89d 100644
+--- a/Documentation/devicetree/bindings/arm/qcom.yaml
++++ b/Documentation/devicetree/bindings/arm/qcom.yaml
+@@ -1173,6 +1173,7 @@ properties:
+               - qcom,sm8550-hdk
+               - qcom,sm8550-mtp
+               - qcom,sm8550-qrd
++              - xiaomi,fuxi
+               - samsung,q5q
+               - sony,pdx234
+           - const: qcom,sm8550
+@@ -1415,6 +1416,7 @@ allOf:
+               - qcom,sm7225
+               - qcom,sm8150
+               - qcom,sm8250
++              - xiaomi,fuxi
+     then:
+       properties:
+         qcom,board-id: true
+diff --git a/Documentation/devicetree/bindings/display/panel/xiaomi,fuxi-m3-38-0c-0a.yaml b/Documentation/devicetree/bindings/display/panel/xiaomi,fuxi-m3-38-0c-0a.yaml
+new file mode 100644
+index 000000000..340284592
+--- /dev/null
++++ b/Documentation/devicetree/bindings/display/panel/xiaomi,fuxi-m3-38-0c-0a.yaml
+@@ -0,0 +1,74 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/display/panel/xiaomi,fuxi-m3-38-0c-0a.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Xiaomi 13 (fuxi) Samsung M3 AMOLED DSI Panel
++
++maintainers:
++  - Neil Armstrong <neil.armstrong@linaro.org>
++
++description:
++  The Xiaomi 13 uses a 1080x2400 Samsung AMOLED panel connected over a
++  four-lane MIPI DSI link. The panel operates in command mode and uses DSC.
++
++allOf:
++  - $ref: panel-common.yaml#
++
++properties:
++  compatible:
++    const: xiaomi,fuxi-m3-38-0c-0a
++
++  reg:
++    maxItems: 1
++
++  vddio-supply:
++    description: 1.8 V panel I/O supply
++
++  vddd-supply:
++    description: 1.5 V panel core supply
++
++  vci-supply:
++    description: 3.0 V panel analog supply
++
++  port: true
++  reset-gpios: true
++
++required:
++  - compatible
++  - reg
++  - vddio-supply
++  - vddd-supply
++  - vci-supply
++  - reset-gpios
++  - port
++
++unevaluatedProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/gpio/gpio.h>
++
++    dsi {
++        #address-cells = <1>;
++        #size-cells = <0>;
++
++        panel@0 {
++            compatible = "xiaomi,fuxi-m3-38-0c-0a";
++            reg = <0>;
++
++            vddio-supply = <&panel_vddio_1p8>;
++            vddd-supply = <&panel_vddd_1p5>;
++            vci-supply = <&panel_vci_3p0>;
++            reset-gpios = <&tlmm 133 GPIO_ACTIVE_LOW>;
++
++            port {
++                panel_in: endpoint {
++                    remote-endpoint = <&mdss_dsi0_out>;
++                };
++            };
++        };
++    };
++
++...
+diff --git a/Documentation/devicetree/bindings/input/touchscreen/st,ftm5.yaml b/Documentation/devicetree/bindings/input/touchscreen/st,ftm5.yaml
+new file mode 100644
+index 000000000..34fbdd3d8
+--- /dev/null
++++ b/Documentation/devicetree/bindings/input/touchscreen/st,ftm5.yaml
+@@ -0,0 +1,77 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/input/touchscreen/st,ftm5.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: STMicroelectronics FingerTip FTM5 touchscreen controller
++
++maintainers:
++  - Dmitry Torokhov <dmitry.torokhov@gmail.com>
++
++description: ST FTM5 touchscreen controller connected over SPI.
++
++allOf:
++  - $ref: touchscreen.yaml#
++  - $ref: /schemas/spi/spi-peripheral-props.yaml#
++
++properties:
++  compatible:
++    const: st,ftm5
++
++  reg:
++    maxItems: 1
++
++  interrupts:
++    maxItems: 1
++
++  reset-gpios:
++    maxItems: 1
++
++  vdd-supply: true
++
++  avdd-supply: true
++
++  spi-max-frequency: true
++
++required:
++  - compatible
++  - reg
++  - reset-gpios
++  - vdd-supply
++  - avdd-supply
++  - spi-max-frequency
++  - touchscreen-size-x
++  - touchscreen-size-y
++
++oneOf:
++  - required:
++      - interrupts
++  - required:
++      - interrupts-extended
++
++unevaluatedProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/gpio/gpio.h>
++    #include <dt-bindings/interrupt-controller/irq.h>
++
++    spi {
++      #address-cells = <1>;
++      #size-cells = <0>;
++
++      touchscreen@0 {
++        compatible = "st,ftm5";
++        reg = <0>;
++        spi-max-frequency = <12000000>;
++        interrupts-extended = <&tlmm 25 IRQ_TYPE_LEVEL_LOW>;
++        reset-gpios = <&tlmm 24 GPIO_ACTIVE_LOW>;
++        vdd-supply = <&vdd>;
++        avdd-supply = <&avdd>;
++        touchscreen-size-x = <10800>;
++        touchscreen-size-y = <24000>;
++      };
++    };
++
++...

@@ -1,0 +1,1463 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 00:00:00 +0000
+Subject: [PATCH 03/14] arm64: dts: qcom: sm8550: add Xiaomi 13 Ultra (ishtar)
+
+Origin: Xiaomi 13 Ultra (ishtar) bring-up, https://github.com/lesser-panda/ishtar-kernel.
+
+Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+---
+ arch/arm64/boot/dts/qcom/Makefile             |    5 +
+ .../dts/qcom/sm8550-xiaomi-ishtar-uboot.dts   |   12 +
+ .../boot/dts/qcom/sm8550-xiaomi-ishtar.dts    | 1407 +++++++++++++++++
+ 3 files changed, 1424 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar-uboot.dts
+ create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
+
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 88230c4e0..56742b637 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -437,6 +437,11 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-hdk-display-card.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-hdk-rear-camera-card.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-hdk.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-mtp.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-fuxi.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-fuxi-camera.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-fuxi-sleep.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-ishtar.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-ishtar-uboot.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-qrd.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-samsung-q5q.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-sony-xperia-yodo-pdx234.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar-uboot.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar-uboot.dts
+new file mode 100644
+index 000000000..0a7f44eee
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar-uboot.dts
+@@ -0,0 +1,12 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * U-Boot's copy of the ishtar DT (E050). U-Boot is built without a DT of its own (u-boot-nodtb.bin); the shim hands it
++ * this one in x0, exactly as it hands the kernel its DT.
++ * - sm8550.dtsi's memory@a0000000 is a size-0 placeholder for the bootloader to fill. U-Boot reads only the FIRST
++ *   /memory node (arch/arm/mach-snapdragon/dram.c); finding the placeholder it falls back to SMEM parsing, and on fuxi
++ *   (same SoC) that hung at the logo ([ref] fuxi uboot0, 2026-11-07). The real banks are in memory@80000000.
++ * - framebuffer@b8000000 (ABL splash) stays enabled: U-Boot's video console draws on it.
++ */
++#include "sm8550-xiaomi-ishtar.dts"
++
++/delete-node/ &{/memory@a0000000};
+diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
+new file mode 100644
+index 000000000..38ed44b21
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
+@@ -0,0 +1,1407 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Xiaomi 13 Ultra (ishtar) -- M1: first RAM boot.
++ *
++ * Scope: CPUs/GCC/RPMh/PMICs from sm8550.dtsi, USB gadget (peripheral), power/volume keys,
++ * bootloader framebuffer at first; native display, touch, UFS (read-only use) added later. No audio, WiFi yet.
++ * Derived from the Xiaomi 13 (fuxi) board file of ilovecnxx/xiaomi13-fuxi-linux-* (same SoC, same
++ * ABL family); board-specific values are re-verified against this phone's runtime DT
++ * (private/device/runtime.dts) before use.
++ */
++
++/dts-v1/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
++#include <dt-bindings/phy/phy-qcom-qmp.h>
++#include "sm8550.dtsi"
++#include "pm8010.dtsi"
++#include "pm8550.dtsi"
++#include "pm8550b.dtsi"
++#define PMK8550VE_SID 5
++#include "pm8550ve.dtsi"
++#include "pm8550vs.dtsi"
++#include "pmk8550.dtsi"
++#include "pmr735d_a.dtsi"
++
++/ {
++	model = "Xiaomi 13 Ultra (ishtar)";
++	compatible = "xiaomi,ishtar", "qcom,sm8550";
++	chassis-type = "handset";
++
++	/* values from this phone's runtime DT (ABL matches/validates them) */
++	qcom,msm-id = <519 0x20000>, <536 0x20000>;
++	qcom,board-id = <0x10008 0>;
++
++	gpio-keys {
++		compatible = "gpio-keys";
++
++		pinctrl-0 = <&volume_up_n>;
++		pinctrl-names = "default";
++
++		key-volume-up {
++			label = "Volume Up";
++			linux,code = <KEY_VOLUMEUP>;
++			gpios = <&pm8550_gpios 6 GPIO_ACTIVE_LOW>;
++			debounce-interval = <15>;
++			linux,can-disable;
++			wakeup-source;
++		};
++	};
++
++	chosen {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		bootargs = "clk_ignore_unused pd_ignore_unused panic=15 loglevel=8 ignore_loglevel printk.time=1 console=tty0 arm-smmu.disable_bypass=0 fw_devlink=permissive";
++
++		/* ABL splash framebuffer (splash_region@b8000000, 0x2b00000 reserved). 1440x3200 XRGB8888 assumed: verify on screen. */
++		framebuffer0: framebuffer@b8000000 {
++			compatible = "simple-framebuffer";
++			reg = <0x0 0xb8000000 0x0 0x1194000>;
++			width = <1440>;
++			height = <3200>;
++			stride = <(1440 * 4)>;
++			format = "x8r8g8b8";
++		};
++	};
++
++	memory@80000000 {
++		device_type = "memory";
++		reg = <0x0 0x80000000 0x0 0x00e00000>,
++		      <0x0 0x811d0000 0x0 0x56e30000>,
++		      <0x0 0xd8140000 0x0 0x00020000>,
++		      <0x0 0xe7cb0000 0x0 0x18350000>,
++		      <0x8 0x80000000 0x0 0x39d00000>,
++		      <0x8 0xb9f00000 0x0 0x01e00000>,
++		      <0x8 0xc0000000 0x0 0xc0000000>,
++		      <0x9 0x80000000 0x1 0x80000000>;
++	};
++
++	/*
++	 * Firmware carve-outs come from sm8550.dtsi (this phone's memory banks, which exclude them, equal fuxi's
++	 * 12 GB layout: verified against runtime /memory/reg); extra regions below; size overrides at the end.
++	 */
++	reserved-memory {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		/*
++		 * ramoops@0xa7000000 as in the vendor DT (same region Android uses). May not survive a PSCI reset
++		 * (DDR is re-trained, per fuxi); 4 MB = 2 MB console + 2 MB pmsg.
++		 */
++		ramoops@a7000000 {
++			compatible = "ramoops";
++			reg = <0x0 0xa7000000 0x0 0x400000>;
++			console-size = <0x200000>;
++			pmsg-size = <0x200000>;
++		};
++
++		/*
++		 * bootloader splash framebuffer (this phone: splash_region 0xb8000000, 0x2b00000).
++		 * E003: screen went black once Linux was running although the splash was alive at the shim stage (E004).
++		 * E005: arm-smmu.disable_bypass=0 alone gave a live but garbled, static screen that ignores writes to fb0:
++		 * the display reads memory other than the splash buffer once arm-smmu has reset its stream.
++		 * E006/E006b: enabling &mdss (with or without fuxi's iommu-addresses mapping) resets the phone before USB is up.
++		 * Variants live in dts/sm8550-xiaomi-ishtar-<exp>.dts; this base file is the last known-good boot (E005).
++		 */
++		cont_splash_mem: splash-region@b8000000 {
++			reg = <0x0 0xb8000000 0x0 0x2b00000>;
++			no-map;
++		};
++
++		xbl-ramdump-region@81200000 {
++			reg = <0x0 0x81200000 0x0 0x280000>;
++			no-map;
++		};
++
++		chipinfo-region@81cf4000 {
++			reg = <0x0 0x81cf4000 0x0 0x1000>;
++			no-map;
++		};
++
++		dump-display-region@a4a80000 {
++			reg = <0x0 0xa4a80000 0x0 0x800>;
++			no-map;
++		};
++
++		llcc-lpi-region@ff800000 {
++			reg = <0x0 0xff800000 0x0 0x600000>;
++			no-map;
++		};
++	};
++
++	vph_pwr: vph-pwr-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "vph_pwr";
++		regulator-min-microvolt = <3700000>;
++		regulator-max-microvolt = <3700000>;
++		regulator-always-on;
++		regulator-boot-on;
++	};
++};
++&apps_rsc {
++	regulators-0 {
++		compatible = "qcom,pm8550-rpmh-regulators";
++		qcom,pmic-id = "b";
++
++		vdd-bob1-supply = <&vph_pwr>;
++		vdd-bob2-supply = <&vph_pwr>;
++		vdd-l1-l4-l10-supply = <&vreg_s6g_1p8>;
++		vdd-l2-l13-l14-supply = <&vreg_bob1>;
++		vdd-l3-supply = <&vreg_s4g_1p3>;
++		vdd-l5-l16-supply = <&vreg_bob1>;
++		vdd-l6-l7-supply = <&vreg_bob1>;
++		vdd-l8-l9-supply = <&vreg_bob1>;
++		vdd-l11-supply = <&vreg_s4g_1p3>;
++		vdd-l12-supply = <&vreg_s6g_1p8>;
++		vdd-l15-supply = <&vreg_s6g_1p8>;
++		vdd-l17-supply = <&vreg_bob2>;
++
++		vreg_bob1: bob1 {
++			regulator-name = "vreg_bob1";
++			/* this phone's vendor DT: pm_humu_bob1 3.6..3.96 V (E013g; qrd uses 3.296 V) */
++			regulator-min-microvolt = <3600000>;
++			regulator-max-microvolt = <3960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_bob2: bob2 {
++			regulator-name = "vreg_bob2";
++			regulator-min-microvolt = <2720000>;
++			regulator-max-microvolt = <3960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1b_1p8: ldo1 {
++			regulator-name = "vreg_l1b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2b_3p0: ldo2 {
++			regulator-name = "vreg_l2b_3p0";
++			regulator-min-microvolt = <3008000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5b_3p1: ldo5 {
++			regulator-name = "vreg_l5b_3p1";
++			regulator-min-microvolt = <3104000>;
++			regulator-max-microvolt = <3104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l6b_1p8: ldo6 {
++			regulator-name = "vreg_l6b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7b_1p8: ldo7 {
++			regulator-name = "vreg_l7b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l8b_1p8: ldo8 {
++			regulator-name = "vreg_l8b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l9b_2p9: ldo9 {
++			regulator-name = "vreg_l9b_2p9";
++			regulator-min-microvolt = <2960000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l11b_1p2: ldo11 {
++			regulator-name = "vreg_l11b_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1504000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l12b_1p8: ldo12 {
++			regulator-name = "vreg_l12b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l13b_3p0: ldo13 {
++			regulator-name = "vreg_l13b_3p0";
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l14b_3p2: ldo14 {
++			regulator-name = "vreg_l14b_3p2";
++			regulator-min-microvolt = <3200000>;
++			regulator-max-microvolt = <3200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l15b_1p8: ldo15 {
++			regulator-name = "vreg_l15b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l16b_2p8: ldo16 {
++			regulator-name = "vreg_l16b_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l17b_2p5: ldo17 {
++			regulator-name = "vreg_l17b_2p5";
++			regulator-min-microvolt = <2504000>;
++			regulator-max-microvolt = <2504000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-1 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "c";
++
++		vdd-l3-supply = <&vreg_s4e_0p9>;
++
++		vreg_l3c_0p91: ldo3 {
++			regulator-name = "vreg_l3c_0p9";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-2 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "d";
++
++		vdd-l1-supply = <&vreg_s4e_0p9>;
++
++		vreg_l1d_0p88: ldo1 {
++			regulator-name = "vreg_l1d_0p88";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <920000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-3 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "e";
++
++		vdd-l1-supply = <&vreg_s4e_0p9>;
++		vdd-l2-supply = <&vreg_s4e_0p9>;
++		vdd-l3-supply = <&vreg_s4g_1p3>;
++		vdd-s4-supply = <&vph_pwr>;
++		vdd-s5-supply = <&vph_pwr>;
++
++		vreg_s4e_0p9: smps4 {
++			regulator-name = "vreg_s4e_0p9";
++			regulator-min-microvolt = <904000>;
++			regulator-max-microvolt = <984000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s5e_1p1: smps5 {
++			regulator-name = "vreg_s5e_1p1";
++			regulator-min-microvolt = <1080000>;
++			regulator-max-microvolt = <1120000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1e_0p88: ldo1 {
++			regulator-name = "vreg_l1e_0p88";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <880000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2e_0p9: ldo2 {
++			regulator-name = "vreg_l2e_0p9";
++			regulator-min-microvolt = <904000>;
++			regulator-max-microvolt = <970000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3e_1p2: ldo3 {
++			regulator-name = "vreg_l3e_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-4 {
++		compatible = "qcom,pm8550ve-rpmh-regulators";
++		qcom,pmic-id = "f";
++
++		vdd-l1-supply = <&vreg_s4e_0p9>;
++		vdd-l2-supply = <&vreg_s4e_0p9>;
++		vdd-l3-supply = <&vreg_s4e_0p9>;
++		vdd-s4-supply = <&vph_pwr>;
++
++		vreg_s4f_0p5: smps4 {
++			regulator-name = "vreg_s4f_0p5";
++			regulator-min-microvolt = <500000>;
++			regulator-max-microvolt = <700000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1f_0p9: ldo1 {
++			regulator-name = "vreg_l1f_0p9";
++			regulator-min-microvolt = <912000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2f_0p88: ldo2 {
++			regulator-name = "vreg_l2f_0p88";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3f_0p91: ldo3 {
++			regulator-name = "vreg_l3f_0p91";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-5 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "g";
++
++		vdd-l1-supply = <&vreg_s4g_1p3>;
++		vdd-l2-supply = <&vreg_s4g_1p3>;
++		vdd-l3-supply = <&vreg_s4g_1p3>;
++		vdd-s1-supply = <&vph_pwr>;
++		vdd-s2-supply = <&vph_pwr>;
++		vdd-s3-supply = <&vph_pwr>;
++		vdd-s4-supply = <&vph_pwr>;
++		vdd-s5-supply = <&vph_pwr>;
++		vdd-s6-supply = <&vph_pwr>;
++
++		vreg_s1g_1p2: smps1 {
++			regulator-name = "vreg_s1g_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1300000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s2g_0p8: smps2 {
++			regulator-name = "vreg_s2g_0p8";
++			regulator-min-microvolt = <800000>;
++			regulator-max-microvolt = <1000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		/*
++		 * cmd-db has no smpg3 (fuxi's and this phone's cmd-db agree: private/device/info/proc/cmd-db.txt);
++		 * keeping the MTP smps3 would make the whole regulators-5 block fail silently with -ENODEV.
++		 */
++
++		vreg_s4g_1p3: smps4 {
++			regulator-name = "vreg_s4g_1p3";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1352000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s5g_0p8: smps5 {
++			regulator-name = "vreg_s5g_0p8";
++			regulator-min-microvolt = <500000>;
++			regulator-max-microvolt = <1004000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s6g_1p8: smps6 {
++			regulator-name = "vreg_s6g_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1g_1p2: ldo1 {
++			regulator-name = "vreg_l1g_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2g_1p2: ldo2 {
++			regulator-name = "vreg_l2g_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3g_1p2: ldo3 {
++			regulator-name = "vreg_l3g_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-6 {
++		compatible = "qcom,pm8010-rpmh-regulators";
++		qcom,pmic-id = "m";
++
++		vdd-l1-l2-supply = <&vreg_s4g_1p3>;
++		vdd-l3-l4-supply = <&vreg_bob2>;
++		vdd-l5-supply = <&vreg_s6g_1p8>;
++		vdd-l6-supply = <&vreg_s6g_1p8>;
++		vdd-l7-supply = <&vreg_bob1>;
++
++		vreg_l1m_1p056: ldo1 {
++			regulator-name = "vreg_l1m_1p056";
++			regulator-min-microvolt = <1056000>;
++			regulator-max-microvolt = <1056000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2m_1p056: ldo2 {
++			regulator-name = "vreg_l2m_1p056";
++			regulator-min-microvolt = <1056000>;
++			regulator-max-microvolt = <1056000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3m_2p8: ldo3 {
++			regulator-name = "vreg_l3m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l4m_2p8: ldo4 {
++			regulator-name = "vreg_l4m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5m_1p8: ldo5 {
++			regulator-name = "vreg_l5m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		/* touchscreen avdd only; vendor pm8010m_l6 defaults to 3.2 V (range 1.8-3.2 V) */
++		vreg_l6m_3p2: ldo6 {
++			regulator-name = "vreg_l6m_3p2";
++			regulator-min-microvolt = <3200000>;
++			regulator-max-microvolt = <3200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7m_2p9: ldo7 {
++			regulator-name = "vreg_l7m_2p9";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2904000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	/* PMIC "n" (second PM8010) has no cmd-db resources: drop regulators-7 */
++};
++
++/*
++ * Only one PM8010 (USID 0xc) and one PMR735D (0xa) exist: 0xb/0xd are absent (no cmd-db resources for
++ * PMIC "n"), probing them gives SPMI channel errors with a stack trace. pmr735d_b.dtsi is not included;
++ * the second PM8010 in pm8010.dtsi is disabled together with its thermal zone.
++ */
++&pm8010_n {
++	status = "disabled";
++};
++
++/ {
++	thermal-zones {
++		/delete-node/ pm8010-n-thermal;
++	};
++};
++
++/*
++ * USB-C: dwc3 fixed to peripheral for M1 (no pmic_glink/UCSI yet; role/orientation switching comes later),
++ * USB2 through the PM8550B eUSB2 repeater + hsphy, USB3 through the QMP USB4/DP combo PHY.
++ */
++&usb_1 {
++	/* E034: dual role, the role follows UCSI (pmic_glink); peripheral by default so the debug gadget keeps working */
++	dr_mode = "otg";
++	usb-role-switch;
++	role-switch-default-mode = "peripheral";
++	phys = <&usb_1_hsphy>, <&usb_dp_qmpphy QMP_USB43DP_USB3_PHY>;
++	phy-names = "usb2-phy", "usb3-phy";
++	status = "okay";
++};
++
++&usb_1_hsphy {
++	vdd-supply = <&vreg_l1e_0p88>;
++	vdda12-supply = <&vreg_l3e_1p2>;
++
++	phys = <&pm8550b_eusb2_repeater>;
++
++	status = "okay";
++};
++
++/* eUSB2 repeater on PM8550B (SPMI); supplies as in sm8550-qrd */
++&pm8550b_eusb2_repeater {
++	vdd18-supply = <&vreg_l15b_1p8>;
++	vdd3-supply = <&vreg_l5b_3p1>;
++};
++
++&usb_dp_qmpphy {
++	vdda-phy-supply = <&vreg_l3f_0p91>;
++	vdda-pll-supply = <&vreg_l3e_1p2>;
++
++	status = "okay";
++};
++
++&pon_pwrkey {
++	status = "okay";
++};
++
++&pon_resin {
++	linux,code = <KEY_VOLUMEDOWN>;
++
++	status = "okay";
++};
++
++&pm8550_gpios {
++	volume_up_n: volume-up-n-state {
++		pins = "gpio6";
++		function = "normal";
++		power-source = <1>;
++		bias-pull-up;
++		input-enable;
++	};
++};
++
++
++
++&xo_board {
++	clock-frequency = <76800000>;
++};
++
++&sleep_clk {
++	clock-frequency = <32000>;
++};
++
++/*
++ * GPIO 32-39 belong to TrustZone (vendor kalama DT qcom,gpios-reserved = <32..39>): reading them in the TLMM probe
++ * triggers an XPU violation (black screen + hang + watchdog reset).  [ref: fuxi; also in this phone's DT, verify]
++ */
++&tlmm {
++	gpio-reserved-ranges = <32 8>;
++};
++
++/* ===== Native display (E010): MDSS + DPU + DSI0 + PHY0 + panel m1_42_02_0a ===== */
++
++/ {
++	vreg_panel_vddd: regulator-panel-vddd {
++		compatible = "regulator-fixed";
++		regulator-name = "display_panel_vddd";
++		regulator-min-microvolt = <1060000>;
++		regulator-max-microvolt = <1060000>;
++		gpio = <&tlmm 66 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++};
++
++&apps_rsc {
++	regulators-0 {
++		vreg_l4b_1p8: ldo4 {
++			regulator-name = "vreg_l4b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++};
++
++&mdss {
++	status = "okay";
++};
++
++&mdss_dsi0 {
++	vdda-supply = <&vreg_l3e_1p2>;
++	status = "okay";
++
++	panel@0 {
++		compatible = "xiaomi,ishtar-m1-42-02-0a";
++		reg = <0>;
++
++		pinctrl-0 = <&sde_dsi_active>, <&sde_te>;
++		pinctrl-1 = <&sde_dsi_suspend>, <&sde_te>;
++		pinctrl-names = "default", "sleep";
++
++		vddio-supply = <&vreg_l4b_1p8>;
++		vddd-supply = <&vreg_panel_vddd>;
++		vci-supply = <&vreg_l13b_3p0>;
++
++		reset-gpios = <&tlmm 69 GPIO_ACTIVE_LOW>;
++		/* vendor mi,esd-err-irq-gpio: GPIO54, low = DDIC error (E029) */
++		esd-gpios = <&tlmm 54 GPIO_ACTIVE_LOW>;
++
++		port {
++			panel0_in: endpoint {
++				remote-endpoint = <&mdss_dsi0_out>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_out {
++	remote-endpoint = <&panel0_in>;
++	data-lanes = <0 1 2 3>;
++};
++
++&mdss_dsi0_phy {
++	vdds-supply = <&vreg_l1e_0p88>;
++	status = "okay";
++};
++
++&tlmm {
++	sde_dsi_active: sde-dsi-active-state {
++		pins = "gpio69";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	sde_dsi_suspend: sde-dsi-suspend-state {
++		pins = "gpio69";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	sde_te: sde-te-state {
++		pins = "gpio86";
++		function = "mdp_vsync";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++};
++
++/* ===== Touch (E013): ST FTM5 on SPI8 (QUP2 SE0), data from this phone's runtime DT ===== */
++/*
++ * Vendor node spi@880000/fts@0: reset GPIO117, IRQ GPIO67 (the "new" variant: Android logged irq_gpio 368 / reset_gpio 418,
++ * base 301 => 67 / 117), vdd = pm_humu_l12 (1.8 V, our vreg_l12b_1p8), avdd = pm8008i_l7 (2.7..3.3 V, behind the PM8008i on I2C hub 2
++ * addr 0x8/0x9, chip-enable GPIO87, L7 supplied by BOB1). x/y max 14400 x 32000 (1/10 px), 12 MHz, firmware st_fts_m1.ftb.
++ */
++&tlmm {
++	ts_default: ts-default-state {
++		pins = "gpio67", "gpio117";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-pull-up;
++	};
++
++	/* the touch SPI is on the "mirb" pin set (gpio0/1/109/107); sm8550.dtsi's spi8 default pins (gpio56-59) are not this phone's */
++	ts_spi_miso: ts-spi-miso-state {
++		pins = "gpio0";
++		function = "qup2_se0_l0_mirb";
++		drive-strength = <6>;
++		bias-pull-down;
++	};
++
++	ts_spi_mosi: ts-spi-mosi-state {
++		pins = "gpio1";
++		function = "qup2_se0_l1_mirb";
++		drive-strength = <6>;
++		bias-pull-down;
++	};
++
++	ts_spi_clk: ts-spi-clk-state {
++		pins = "gpio109";
++		function = "qup2_se0_l2_mirb";
++		drive-strength = <6>;
++		bias-pull-down;
++	};
++
++	ts_spi_cs: ts-spi-cs-state {
++		pins = "gpio107";
++		function = "qup2_se0_l3_mirb";
++		drive-strength = <6>;
++		bias-pull-down;
++	};
++
++	pm8008_reset_default: pm8008-reset-default-state {
++		pins = "gpio87";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
++};
++
++/* GENI wrappers are disabled in sm8550.dtsi: QUP2 (SPI8 = touch) and the I2C master hub (PM8008i) */
++&qupv3_id_1 {
++	status = "okay";
++};
++
++&i2c_master_hub_0 {
++	status = "okay";
++};
++
++&i2c_hub_2 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	pm8008: pmic@8 {
++		compatible = "qcom,pm8008";
++		reg = <0x8>;
++
++		reset-gpios = <&tlmm 87 GPIO_ACTIVE_LOW>;
++		pinctrl-0 = <&pm8008_reset_default>;
++		pinctrl-names = "default";
++
++		/* vendor: vdd_l1_l2 = pm_v6g_s4, vdd_l3_l4/l5/l6 = bob2, vdd_l7 = bob1 */
++		vdd-l1-l2-supply = <&vreg_s4g_1p3>;
++		vdd-l3-l4-supply = <&vreg_bob2>;
++		vdd-l5-supply = <&vreg_bob2>;
++		vdd-l6-supply = <&vreg_bob2>;
++		vdd-l7-supply = <&vreg_bob1>;
++
++		regulators {
++			vreg_pm8008i_l7: ldo7 {
++				regulator-name = "vreg_pm8008i_l7";
++				/* vendor range 2.7..3.3 V, qcom,init-voltage 3.3 V (E013g: pinned to 3.3 V like Android) */
++				regulator-min-microvolt = <3296000>;	/* 3.3 V is between two 8 mV steps */
++				regulator-max-microvolt = <3304000>;
++			};
++		};
++	};
++};
++
++&gpi_dma2 {
++	status = "okay";
++};
++
++&spi8 {
++	pinctrl-0 = <&ts_spi_miso>, <&ts_spi_mosi>, <&ts_spi_clk>, <&ts_spi_cs>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	touchscreen@0 {
++		compatible = "st,ftm5";
++		reg = <0>;
++		spi-max-frequency = <12000000>;
++
++		interrupts-extended = <&tlmm 67 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 117 GPIO_ACTIVE_LOW>;
++
++		vdd-supply = <&vreg_l12b_1p8>;
++		avdd-supply = <&vreg_pm8008i_l7>;
++
++		pinctrl-0 = <&ts_default>;
++		pinctrl-names = "default";
++
++		/* firmware comes up in THP (raw frame) mode: switch it off like the vendor driver (E015) */
++		st,disable-thp;
++
++		touchscreen-size-x = <14400>;
++		touchscreen-size-y = <32000>;
++	};
++};
++
++/* ===== UFS (E020): values from this phone's runtime DT ufshc@1d84000 / ufsphy_mem@1d80000 =====
++ * reset GPIO210, vcc = pm_humu_l17 (2.504 V, 1.3 A), vccq = pm_v6g_l1 (1.14-1.26 V, 1.2 A),
++ * phy vdda-phy = pm_v6d_l1 (0.88-0.92 V), vdda-pll = pm_v6e_l3 (1.2 V). Read-only use only (init sets every sd* ro).
++ */
++&ufs_mem_hc {
++	reset-gpios = <&tlmm 210 GPIO_ACTIVE_LOW>;
++	vcc-supply = <&vreg_l17b_2p5>;
++	vcc-max-microamp = <1300000>;
++	vccq-supply = <&vreg_l1g_1p2>;
++	vccq-max-microamp = <1200000>;
++	vdd-hba-supply = <&vreg_l3g_1p2>;
++
++	status = "okay";
++};
++
++&ufs_mem_phy {
++	vdda-phy-supply = <&vreg_l1d_0p88>;
++	vdda-pll-supply = <&vreg_l3e_1p2>;
++
++	status = "okay";
++};
++
++/* ===== WiFi (E021): WCN7850 (PCI 17cb:1107, vendor "kiwi_v2") on PCIe0, values from this phone's runtime DT =====
++ * cnss: wlan-en GPIO80, bt-en GPIO81, sw-ctrl GPIO82; PCIe0 perst GPIO94, wake GPIO96; alt_sleep_clk = pmk8550 gpio3 func1.
++ * Supplies (vendor -> ours): vdd-wlan pm_v6g_s5 -> s5g, io pm_humu_l15 1.8 V -> l15b, aon pm_v6g_s2 -> s2g,
++ * dig pm_v6e_s4 -> s4e, rfa2 pm_v6g_s4 1.352 V -> s4g, rfa1 pm_v6g_s6 1.9 V -> s6g. Same wiring as the SM8550 QRD.
++ */
++/ {
++	wcn7850-pmu {
++		compatible = "qcom,wcn7850-pmu";
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&wlan_en>, <&bt_default>, <&pmk8550_sleep_clk>;
++
++		wlan-enable-gpios = <&tlmm 80 GPIO_ACTIVE_HIGH>;
++		bt-enable-gpios = <&tlmm 81 GPIO_ACTIVE_HIGH>;
++
++		vdd-supply = <&vreg_s5g_0p8>;
++		vddio-supply = <&vreg_l15b_1p8>;
++		vddaon-supply = <&vreg_s2g_0p8>;
++		vdddig-supply = <&vreg_s4e_0p9>;
++		vddrfa1p2-supply = <&vreg_s4g_1p3>;
++		vddrfa1p8-supply = <&vreg_s6g_1p8>;
++
++		regulators {
++			vreg_pmu_rfa_cmn: ldo0 {
++				regulator-name = "vreg_pmu_rfa_cmn";
++			};
++
++			vreg_pmu_aon_0p59: ldo1 {
++				regulator-name = "vreg_pmu_aon_0p59";
++			};
++
++			vreg_pmu_wlcx_0p8: ldo2 {
++				regulator-name = "vreg_pmu_wlcx_0p8";
++			};
++
++			vreg_pmu_wlmx_0p85: ldo3 {
++				regulator-name = "vreg_pmu_wlmx_0p85";
++			};
++
++			vreg_pmu_btcmx_0p85: ldo4 {
++				regulator-name = "vreg_pmu_btcmx_0p85";
++			};
++
++			vreg_pmu_rfa_0p8: ldo5 {
++				regulator-name = "vreg_pmu_rfa_0p8";
++			};
++
++			vreg_pmu_rfa_1p2: ldo6 {
++				regulator-name = "vreg_pmu_rfa_1p2";
++			};
++
++			vreg_pmu_rfa_1p8: ldo7 {
++				regulator-name = "vreg_pmu_rfa_1p8";
++			};
++
++			vreg_pmu_pcie_0p9: ldo8 {
++				regulator-name = "vreg_pmu_pcie_0p9";
++			};
++
++			vreg_pmu_pcie_1p8: ldo9 {
++				regulator-name = "vreg_pmu_pcie_1p8";
++			};
++		};
++	};
++};
++
++&pcie0 {
++	pinctrl-0 = <&pcie0_default_state>;
++	pinctrl-names = "default";
++
++	status = "okay";
++};
++
++&pcie0_phy {
++	vdda-phy-supply = <&vreg_l1e_0p88>;
++	vdda-pll-supply = <&vreg_l3e_1p2>;
++
++	status = "okay";
++};
++
++&pcie0_port0 {
++	reset-gpios = <&tlmm 94 GPIO_ACTIVE_LOW>;
++	wake-gpios = <&tlmm 96 GPIO_ACTIVE_LOW>;
++
++	wifi@0 {
++		compatible = "pci17cb,1107";
++		reg = <0x10000 0x0 0x0 0x0 0x0>;
++
++		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
++		vddaon-supply = <&vreg_pmu_aon_0p59>;
++		vddwlcx-supply = <&vreg_pmu_wlcx_0p8>;
++		vddwlmx-supply = <&vreg_pmu_wlmx_0p85>;
++		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
++		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
++		vddrfa1p8-supply = <&vreg_pmu_rfa_1p8>;
++		vddpcie0p9-supply = <&vreg_pmu_pcie_0p9>;
++		vddpcie1p8-supply = <&vreg_pmu_pcie_1p8>;
++	};
++};
++
++/*
++ * E052: PMIC ADC5 Gen3 board thermistor. Values from this phone's runtime DT (vendor pm8550b_wifi_therm,
++ * reg 0x74d: ratiometric, 200 us settle, 1:1). Android's board-temperature estimate follows it most closely.
++ */
++&pmk8550_vadc {
++	channel@74d {
++		reg = <ADC5_GEN3_AMUX4_GPIO_100K_PU(7)>;
++		label = "pm8550b_wifi_therm";
++		qcom,ratiometric;
++		qcom,hw-settle-time = <200>;
++		qcom,pre-scaling = <1 1>;
++	};
++};
++
++&pmk8550_gpios {
++	pmk8550_sleep_clk: sleep-clk-state {
++		pins = "gpio3";
++		function = "func1";
++		input-disable;
++		output-enable;
++		bias-disable;
++		power-source = <0>;
++	};
++};
++
++&tlmm {
++	bt_default: bt-default-state {
++		bt-en-pins {
++			pins = "gpio81";
++			function = "gpio";
++			drive-strength = <16>;
++			bias-disable;
++		};
++
++		sw-ctrl-pins {
++			pins = "gpio82";
++			function = "gpio";
++			bias-pull-down;
++		};
++	};
++
++	wlan_en: wlan-en-state {
++		pins = "gpio80";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-pull-down;
++	};
++};
++
++/* ===== ADSP + battery/charger via pmic_glink (E022) =====
++ * ADSP firmware = this phone's signed split image (modem_a:/image/adsp.mdt + .bNN, adsp_dtb.mdt), loaded from the
++ * initramfs (vendor firmware: private build artefact, never published). The vendor ADSP region is larger than the
++ * upstream one: runtime DT adspslpi_region@9ea00000 size 0x4680000 == adsp.mdt PT_LOAD span 0x9ea00000..0xa3080000.
++ * pmic-glink without connector nodes for now: battery manager + UCSI only, no role switch wiring (USB stays the
++ * fixed-peripheral debug channel).
++ */
++&adspslpi_mem {
++	reg = <0 0x9ea00000 0 0x4680000>;
++};
++
++&remoteproc_adsp {
++	firmware-name = "qcom/sm8550/ishtar/adsp.mdt",
++			"qcom/sm8550/ishtar/adsp_dtb.mdt";
++	status = "okay";
++};
++
++/ {
++	/*
++	 * E034 USB-C: the ADSP (pmic_glink) runs Type-C/PD and DP alt mode (vendor qcom,ucsi-glink + qcom,altmode-glink).
++	 * No redriver on this board (vendor DT has none); SBU/AUX mux = FSA4480 @0x42 on i2c hub 2; orientation comes
++	 * from the altmode notifications (GPIO11 is an I2C line here, not an orientation pin as on the QRD).
++	 */
++	pmic-glink {
++		compatible = "qcom,sm8550-pmic-glink", "qcom,pmic-glink";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		/* E052: qcom_battmgr feeds the firmware's thermal_board_temp from this thermistor */
++		io-channels = <&pmk8550_vadc ADC5_GEN3_AMUX4_GPIO_100K_PU(7)>;
++		io-channel-names = "board-therm";
++
++		connector@0 {
++			compatible = "usb-c-connector";
++			reg = <0>;
++			power-role = "dual";
++			data-role = "dual";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					pmic_glink_hs_in: endpoint {
++						remote-endpoint = <&usb_1_dwc3_hs>;
++					};
++				};
++
++				port@1 {
++					reg = <1>;
++
++					pmic_glink_ss_in: endpoint {
++						remote-endpoint = <&usb_dp_qmpphy_out>;
++					};
++				};
++
++				port@2 {
++					reg = <2>;
++
++					pmic_glink_sbu: endpoint {
++						remote-endpoint = <&fsa4480_sbu_mux>;
++					};
++				};
++			};
++		};
++	};
++};
++
++/* ===== Bluetooth (E024): WCN7850 BT on UART14 (vendor hsuart0 = qup_uart@898000), powered by the wcn7850-pmu above ===== */
++/ {
++	aliases {
++		serial1 = &uart14;
++	};
++};
++
++&uart14 {
++	status = "okay";
++
++	bluetooth {
++		compatible = "qcom,wcn7850-bt";
++
++		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
++		vddaon-supply = <&vreg_pmu_aon_0p59>;
++		vddwlcx-supply = <&vreg_pmu_wlcx_0p8>;
++		vddwlmx-supply = <&vreg_pmu_wlmx_0p85>;
++		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
++		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
++		vddrfa1p8-supply = <&vreg_pmu_rfa_1p8>;
++
++		max-speed = <3200000>;
++
++		/*
++		 * E024: the WCN7850 has no address of its own (QCA default 00:00:00:00:5a:ad => hci0 stays unconfigured).
++		 * Placeholder 02:15:4d:13:00:01 (locally administered, little endian); tools/build-image.sh replaces it in the
++		 * compiled DTB with the phone's real address from private/bt-address.txt (never committed).
++		 */
++		local-bd-address = [01 00 13 4d 15 02];
++	};
++};
++
++/* ===== GPU (E027): Adreno 740; sqe/gmu (/vendor/firmware) + production-signed zap shader (/odm/firmware/a740_zap.mbn; the /vendor/firmware a740_zap.mdt is Qualcomm TEST-signed and TZ rejects it with -22) ===== */
++&gpu {
++	status = "okay";
++};
++
++&gpu_zap_shader {
++	firmware-name = "qcom/sm8550/ishtar-gpu/a740_zap.mbn";
++};
++
++/* ===== USB-C graph + DisplayPort alt mode (E034) ===== */
++&usb_1_dwc3_hs {
++	remote-endpoint = <&pmic_glink_hs_in>;
++};
++
++&usb_dp_qmpphy_out {
++	remote-endpoint = <&pmic_glink_ss_in>;
++};
++
++&i2c_hub_2 {
++	/* vendor fsa4480@42 (qcom,fsa4480-i2c, no explicit supply) */
++	typec-mux@42 {
++		compatible = "fcs,fsa4480";
++		reg = <0x42>;
++
++		mode-switch;
++		orientation-switch;
++
++		port {
++			fsa4480_sbu_mux: endpoint {
++				remote-endpoint = <&pmic_glink_sbu>;
++			};
++		};
++	};
++};
++
++&mdss_dp0 {
++	status = "okay";
++};
++
++/* ======== E042 Audio: 2x CS35L41 speaker amps on SECONDARY_MI2S (SD1) ========
++ * This phone's vendor DT: amps on qupv3_se5_i2c (i2c@a94000, GPIO52/53, 400 kHz class), B@0x40 reset GPIO90 irq GPIO99,
++ * T@0x42 reset GPIO89 irq GPIO98 (level low), boost 4000 mA / 1000 nH / 15 uF, asp-sdout-hiz 3, gpio2 src 4 output;
++ * sound card uses sec_tdm_pinctrl = tdm1_* = i2s1 GPIO121..124, dout GPIO124 (i2s1_data1). No receiver mux GPIO on ishtar.
++ * Amps run WITHOUT the Cirrus DSP speaker protection; the machine driver caps digital volume at 0 dB (816). */
++/ {
++	sound: sound {
++		compatible = "xiaomi,ishtar-sndcard";
++		model = "Xiaomi-13-Ultra";
++		pinctrl-0 = <&i2s1_default>;
++		pinctrl-names = "default";
++
++		speaker-dai-link {
++			link-name = "Secondary MI2S Playback";
++
++			codec {
++				sound-dai = <&spk_amp_t 0>, <&spk_amp_b 0>;
++			};
++
++			cpu {
++				sound-dai = <&q6apmbedai SECONDARY_MI2S_RX>;
++			};
++
++			platform {
++				sound-dai = <&q6apm>;
++			};
++		};
++	};
++};
++
++&gpi_dma1 {
++	status = "okay";
++};
++
++/* QUP1 wrapper (holds i2c5 @ a94000, the amp bus) */
++&qupv3_id_0 {
++	status = "okay";
++};
++
++&i2c5 {
++	clock-frequency = <400000>;
++	status = "okay";
++
++	spk_amp_b: speaker-amp@40 {
++		compatible = "cirrus,cs35l41";
++		reg = <0x40>;
++		interrupts-extended = <&tlmm 99 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 90 GPIO_ACTIVE_HIGH>;
++		pinctrl-0 = <&spk_amp_b_default>;
++		pinctrl-names = "default";
++		sound-name-prefix = "B";
++		cirrus,subsystem-id = "xiaomi-ishtar";
++		#sound-dai-cells = <1>;
++
++		cirrus,boost-peak-milliamp = <4000>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,boost-cap-microfarad = <15>;
++		cirrus,asp-sdout-hiz = <3>;
++		cirrus,gpio2-src-select = <4>;
++		cirrus,gpio2-output-enable;
++	};
++
++	spk_amp_t: speaker-amp@42 {
++		compatible = "cirrus,cs35l41";
++		reg = <0x42>;
++		interrupts-extended = <&tlmm 98 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 89 GPIO_ACTIVE_HIGH>;
++		pinctrl-0 = <&spk_amp_t_default>;
++		pinctrl-names = "default";
++		sound-name-prefix = "T";
++		cirrus,subsystem-id = "xiaomi-ishtar";
++		#sound-dai-cells = <1>;
++
++		cirrus,boost-peak-milliamp = <4000>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,boost-cap-microfarad = <15>;
++		cirrus,asp-sdout-hiz = <3>;
++		cirrus,gpio2-src-select = <4>;
++		cirrus,gpio2-output-enable;
++	};
++};
++
++&q6apmbedai {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	dai@12 {
++		reg = <SECONDARY_MI2S_RX>;
++		clocks = <&q6prmcc LPASS_CLK_ID_SEC_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
++		clock-names = "bclk";
++	};
++};
++
++&tlmm {
++	/* vendor tdm1_*_active: i2s1_* functions, 8 mA, no pull */
++	i2s1_default: i2s1-default-state {
++		sck-pins {
++			pins = "gpio121";
++			function = "i2s1_sck";
++			drive-strength = <8>;
++			bias-disable;
++		};
++
++		data0-pins {
++			pins = "gpio122";
++			function = "i2s1_data0";
++			drive-strength = <8>;
++			bias-disable;
++		};
++
++		ws-pins {
++			pins = "gpio123";
++			function = "i2s1_ws";
++			drive-strength = <8>;
++			bias-disable;
++		};
++
++		data1-pins {
++			pins = "gpio124";
++			function = "i2s1_data1";
++			drive-strength = <8>;
++			bias-disable;
++		};
++	};
++
++	/* vendor cirrus_reset_default_0 / cirrus_irq_default_0 */
++	spk_amp_b_default: spk-amp-b-default-state {
++		reset-pins {
++			pins = "gpio90";
++			function = "gpio";
++			drive-strength = <16>;
++			bias-disable;
++		};
++
++		irq-pins {
++			pins = "gpio99";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-up;
++		};
++	};
++
++	/* vendor cirrus_reset_default_1 / cirrus_irq_default_1 */
++	spk_amp_t_default: spk-amp-t-default-state {
++		reset-pins {
++			pins = "gpio89";
++			function = "gpio";
++			drive-strength = <16>;
++			bias-disable;
++		};
++
++		irq-pins {
++			pins = "gpio98";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-up;
++		};
++	};
++};
++
++/* ======== E043 Audio step 2: WCD9385 codec (analog mics) ========
++ * This phone's vendor DT: wcd938x-codec reset GPIO108 (wcd938x_reset_active), vdd-buck/rxtx/io = L15B 1.8 V, mic bias = BOB1,
++ * micbias1-4 = 2750 mV (0xabe), TX slave 0x1170223 on the TX SoundWire master, RX slave 0x1170224.
++ * Mic routing from the vendor qcom,audio-routing: AMIC1<-BIAS1, AMIC2<-BIAS2, AMIC3<-BIAS4, AMIC4<-BIAS3, AMIC5<-BIAS3.
++ * Port maps as on the Xiaomi 13 (same kalama audio design). */
++/ {
++	wcd938x: audio-codec {
++		compatible = "qcom,wcd9385-codec";
++		pinctrl-0 = <&wcd_default>;
++		pinctrl-names = "default";
++
++		qcom,micbias1-microvolt = <2750000>;
++		qcom,micbias2-microvolt = <2750000>;
++		qcom,micbias3-microvolt = <2750000>;
++		qcom,micbias4-microvolt = <2750000>;
++		qcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000 500000 500000 500000 500000>;
++		qcom,mbhc-headset-vthreshold-microvolt = <1700000>;
++		qcom,mbhc-headphone-vthreshold-microvolt = <50000>;
++		qcom,rx-device = <&wcd_rx>;
++		qcom,tx-device = <&wcd_tx>;
++
++		reset-gpios = <&tlmm 108 GPIO_ACTIVE_LOW>;
++		vdd-buck-supply = <&vreg_l15b_1p8>;
++		vdd-rxtx-supply = <&vreg_l15b_1p8>;
++		vdd-io-supply = <&vreg_l15b_1p8>;
++		vdd-mic-bias-supply = <&vreg_bob1>;
++
++		#sound-dai-cells = <1>;
++	};
++};
++
++&sound {
++	audio-routing = "IN1_HPHL", "HPHL_OUT",
++			"IN2_HPHR", "HPHR_OUT",
++			"AMIC1", "MIC BIAS1",
++			"AMIC2", "MIC BIAS2",
++			"AMIC3", "MIC BIAS4",
++			"AMIC4", "MIC BIAS3",
++			"AMIC5", "MIC BIAS3",
++			"TX SWR_INPUT0", "ADC1_OUTPUT",
++			"TX SWR_INPUT1", "ADC2_OUTPUT",
++			"TX SWR_INPUT0", "ADC3_OUTPUT",
++			"TX SWR_INPUT1", "ADC4_OUTPUT";
++
++	wcd-playback-dai-link {
++		link-name = "WCD Playback";
++
++		cpu {
++			sound-dai = <&q6apmbedai RX_CODEC_DMA_RX_0>;
++		};
++
++		codec {
++			sound-dai = <&wcd938x 0>, <&swr1 0>, <&lpass_rxmacro 0>;
++		};
++
++		platform {
++			sound-dai = <&q6apm>;
++		};
++	};
++
++	wcd-capture-dai-link {
++		link-name = "WCD Capture";
++
++		cpu {
++			sound-dai = <&q6apmbedai TX_CODEC_DMA_TX_3>;
++		};
++
++		codec {
++			sound-dai = <&wcd938x 1>, <&swr2 0>, <&lpass_txmacro 0>;
++		};
++
++		platform {
++			sound-dai = <&q6apm>;
++		};
++	};
++};
++
++&swr1 {
++	status = "okay";
++
++	wcd_rx: codec@0,4 {
++		compatible = "sdw20217010d00";
++		reg = <0 4>;
++		qcom,rx-port-mapping = <1 2 3 4 5>;
++	};
++};
++
++&swr2 {
++	status = "okay";
++
++	wcd_tx: codec@0,3 {
++		compatible = "sdw20217010d00";
++		reg = <0 3>;
++		qcom,tx-port-mapping = <2 2 3 4>;
++	};
++};
++
++&tlmm {
++	/* vendor wcd938x_reset_active: GPIO108 */
++	wcd_default: wcd-reset-n-active-state {
++		pins = "gpio108";
++		function = "gpio";
++		drive-strength = <16>;
++		bias-disable;
++		output-low;
++	};
++};

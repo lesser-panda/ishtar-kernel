@@ -1,0 +1,14 @@
+0001-dt-bindings-Xiaomi-SM8550-phones-board-compatibles-f.patch
+0002-arm64-dts-qcom-sm8550-Xiaomi-13-fuxi-device-trees.patch
+0003-arm64-dts-qcom-sm8550-add-Xiaomi-13-Ultra-ishtar.patch
+0004-drm-panel-Xiaomi-fuxi-and-ishtar-m1_42_02_0a-DSC-AMO.patch
+0005-drm-msm-DSI-command-mode-and-DP-fixes-for-the-Xiaomi.patch
+0006-Input-add-ST-FTM5-touchscreen-driver.patch
+0007-net-ipa-qrtr-SM8550-IPA-v5.5-modem-data-path.patch
+0008-wifi-ath12k-WCN7850-on-Xiaomi-SM8550-broken-rfkill-q.patch
+0009-scsi-ufs-qcom-SM8550-UFS-fixes.patch
+0010-soc-qcom-SCM-PDR-SMMU-and-eUSB2-repeater-fixes-for-S.patch
+0011-mfd-qcom-pm8008-register-only-the-regulators-when-th.patch
+0012-misc-fuxi-camera-power-sequencing.patch
+0013-ASoC-qcom-sc8280xp-SM8550-Xiaomi-speaker-and-microph.patch
+0014-power-supply-qcom_battmgr-Xiaomi-SM8550-firmware-shi.patch

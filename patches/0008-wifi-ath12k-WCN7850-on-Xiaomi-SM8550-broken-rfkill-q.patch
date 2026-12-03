@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 00:00:00 +0000
+Subject: [PATCH 08/14] wifi: ath12k: WCN7850 on Xiaomi SM8550 (broken rfkill
+ quirk, regulatory)
+
+Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnxx/xiaomi13-fuxi-linux-ubuntu26.10-kernel7.3 (commit 0684649), with changes from the Xiaomi 13 Ultra (ishtar) bring-up.
+
+Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+---
+ drivers/net/wireless/ath/ath12k/core.c | 18 ++++++++++++++++++
+ drivers/net/wireless/ath/ath12k/reg.c  | 12 ++++++++++++
+ 2 files changed, 30 insertions(+)
+
+diff --git a/drivers/net/wireless/ath/ath12k/core.c b/drivers/net/wireless/ath/ath12k/core.c
+index 353fb9c5a..d4afcd261 100644
+--- a/drivers/net/wireless/ath/ath12k/core.c
++++ b/drivers/net/wireless/ath/ath12k/core.c
+@@ -87,6 +87,7 @@ static const struct ath12k_core_broken_rfkill_table {
+ 	{ ATH12K_HW_WCN7850_HW20, "microsoft,denali" },
+ 	{ ATH12K_HW_WCN7850_HW20, "microsoft,romulus13" },
+ 	{ ATH12K_HW_WCN7850_HW20, "microsoft,romulus15" },
++	{ ATH12K_HW_WCN7850_HW20, "xiaomi,ishtar" },
+ 	{ /* Sentinel */ }
+ };
+ 
+@@ -234,6 +235,8 @@ EXPORT_SYMBOL(ath12k_core_resume_early);
+ 
+ int ath12k_core_resume(struct ath12k_base *ab)
+ {
++	struct wmi_set_current_country_arg arg = {};
++	struct ath12k *ar;
+ 	long time_left;
+ 	int ret;
+ 
+@@ -248,6 +251,21 @@ int ath12k_core_resume(struct ath12k_base *ab)
+ 		return -ETIMEDOUT;
+ 	}
+ 
++	/* Firmware comes back from power down with its default country,
++	 * so restore the one user space set. So far only single_pdev_only
++	 * chips support suspend, so handle the first, and the only, pdev.
++	 */
++	ar = ab->pdevs[0].ar;
++	if (ab->hw_params->current_cc_support &&
++	    ar->alpha2[0] != 0 && ar->alpha2[1] != 0) {
++		memcpy(&arg.alpha2, ar->alpha2, 2);
++		reinit_completion(&ar->regd_update_completed);
++		ret = ath12k_wmi_send_set_current_country_cmd(ar, &arg);
++		if (ret)
++			ath12k_warn(ab, "failed to set country code during resume: %d\n",
++				    ret);
++	}
++
+ 	return 0;
+ }
+ EXPORT_SYMBOL(ath12k_core_resume);
+diff --git a/drivers/net/wireless/ath/ath12k/reg.c b/drivers/net/wireless/ath/ath12k/reg.c
+index 7cf3dbc4f..aa7ce10d0 100644
+--- a/drivers/net/wireless/ath/ath12k/reg.c
++++ b/drivers/net/wireless/ath/ath12k/reg.c
+@@ -323,6 +323,18 @@ int ath12k_regd_update(struct ath12k *ar, bool init)
+ 	}
+ 
+ 	if (supported_bands & WMI_HOST_WLAN_5GHZ_CAP && ar->supports_6ghz) {
++		/* A single pdev covering 5 GHz and 6 GHz (e.g. WCN7850) needs
++		 * the 5 GHz rules too: countries without 6 GHz rules (e.g. CN)
++		 * would otherwise leave only 2 GHz in the frequency range.
++		 */
++		if (reg_cap->low_5ghz_chan < ATH12K_MIN_6GHZ_FREQ) {
++			freq_low = max(reg_cap->low_5ghz_chan, ab->reg_freq_5ghz.start_freq);
++			freq_high = min(reg_cap->high_5ghz_chan, ab->reg_freq_5ghz.end_freq);
++
++			if (freq_low < freq_high)
++				ath12k_mac_update_freq_range(ar, freq_low, freq_high);
++		}
++
+ 		freq_low = max(reg_cap->low_5ghz_chan, ab->reg_freq_6ghz.start_freq);
+ 		freq_high = min(reg_cap->high_5ghz_chan, ab->reg_freq_6ghz.end_freq);
+ 
