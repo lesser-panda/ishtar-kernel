@@ -14,7 +14,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  create mode 100644 drivers/input/touchscreen/st-ftm5.c
 
 diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
-index 9b9ae8ac3..bd6c3be8b 100644
+index 9b9ae8ac3f7f..bd6c3be8b45e 100644
 --- a/drivers/input/touchscreen/Kconfig
 +++ b/drivers/input/touchscreen/Kconfig
 @@ -1240,6 +1240,17 @@ config TOUCHSCREEN_ST1232
@@ -36,7 +36,7 @@ index 9b9ae8ac3..bd6c3be8b 100644
  	tristate "STMicroelectronics STMFTS touchscreen"
  	depends on I2C
 diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
-index bfd9de833..efa779650 100644
+index bfd9de83389d..efa7796502f0 100644
 --- a/drivers/input/touchscreen/Makefile
 +++ b/drivers/input/touchscreen/Makefile
 @@ -81,6 +81,7 @@ obj-$(CONFIG_TOUCHSCREEN_S6SY761)	+= s6sy761.o
@@ -49,7 +49,7 @@ index bfd9de833..efa779650 100644
  obj-$(CONFIG_TOUCHSCREEN_SUN4I)		+= sun4i-ts.o
 diff --git a/drivers/input/touchscreen/st-ftm5.c b/drivers/input/touchscreen/st-ftm5.c
 new file mode 100644
-index 000000000..f59c0b163
+index 000000000000..f59c0b163d72
 --- /dev/null
 +++ b/drivers/input/touchscreen/st-ftm5.c
 @@ -0,0 +1,392 @@

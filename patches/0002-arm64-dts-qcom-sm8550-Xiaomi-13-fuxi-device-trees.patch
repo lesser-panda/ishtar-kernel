@@ -21,7 +21,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-camera.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-camera.dts
 new file mode 100644
-index 000000000..5b77a2176
+index 000000000000..5b77a21765f0
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-camera.dts
 @@ -0,0 +1,6 @@
@@ -33,7 +33,7 @@ index 000000000..5b77a2176
 +#include "sm8550-xiaomi-fuxi-camera.dtsi"
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-camera.dtsi b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-camera.dtsi
 new file mode 100644
-index 000000000..74e76de6b
+index 000000000000..74e76de6bf96
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-camera.dtsi
 @@ -0,0 +1,255 @@
@@ -294,7 +294,7 @@ index 000000000..74e76de6b
 +};
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-sleep.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-sleep.dts
 new file mode 100644
-index 000000000..17065cd9c
+index 000000000000..17065cd9c32e
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-sleep.dts
 @@ -0,0 +1,5 @@
@@ -305,7 +305,7 @@ index 000000000..17065cd9c
 +#include "sm8550-xiaomi-fuxi-sleep.dtsi"
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-sleep.dtsi b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-sleep.dtsi
 new file mode 100644
-index 000000000..6affd25a4
+index 000000000000..6affd25a4233
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi-sleep.dtsi
 @@ -0,0 +1,12 @@
@@ -323,7 +323,7 @@ index 000000000..6affd25a4
 +};
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi.dts
 new file mode 100644
-index 000000000..6c05b3700
+index 000000000000..6c05b3700273
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-fuxi.dts
 @@ -0,0 +1,1413 @@

@@ -12,7 +12,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  1 file changed, 11 insertions(+)
 
 diff --git a/drivers/mfd/qcom-pm8008.c b/drivers/mfd/qcom-pm8008.c
-index 60204cc9a..556b601bd 100644
+index 60204cc9a2dc..556b601bdb2e 100644
 --- a/drivers/mfd/qcom-pm8008.c
 +++ b/drivers/mfd/qcom-pm8008.c
 @@ -231,6 +231,17 @@ static int pm8008_probe(struct i2c_client *client)

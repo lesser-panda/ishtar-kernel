@@ -20,7 +20,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  create mode 100644 drivers/gpu/drm/panel/panel-xiaomi-ishtar-m1.c
 
 diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
-index 7a520b4d6..6c35b2037 100644
+index 7a520b4d60fe..6c35b203736e 100644
 --- a/drivers/gpu/drm/panel/Kconfig
 +++ b/drivers/gpu/drm/panel/Kconfig
 @@ -1437,6 +1437,17 @@ config DRM_PANEL_VISIONOX_RM692E5
@@ -57,7 +57,7 @@ index 7a520b4d6..6c35b2037 100644
 +
  endmenu
 diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
-index da5175909..1292f429b 100644
+index da5175909d54..1292f429b183 100644
 --- a/drivers/gpu/drm/panel/Makefile
 +++ b/drivers/gpu/drm/panel/Makefile
 @@ -137,7 +137,9 @@ obj-$(CONFIG_DRM_PANEL_TRULY_NT35597_WQXGA) += panel-truly-nt35597.o
@@ -72,7 +72,7 @@ index da5175909..1292f429b 100644
 +obj-$(CONFIG_DRM_PANEL_XIAOMI_ISHTAR_M1) += panel-xiaomi-ishtar-m1.o
 diff --git a/drivers/gpu/drm/panel/panel-xiaomi-fuxi.c b/drivers/gpu/drm/panel/panel-xiaomi-fuxi.c
 new file mode 100644
-index 000000000..1065b0680
+index 000000000000..1065b0680f90
 --- /dev/null
 +++ b/drivers/gpu/drm/panel/panel-xiaomi-fuxi.c
 @@ -0,0 +1,618 @@
@@ -696,7 +696,7 @@ index 000000000..1065b0680
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/gpu/drm/panel/panel-xiaomi-ishtar-m1-seq.h b/drivers/gpu/drm/panel/panel-xiaomi-ishtar-m1-seq.h
 new file mode 100644
-index 000000000..1ef3f6024
+index 000000000000..1ef3f60246db
 --- /dev/null
 +++ b/drivers/gpu/drm/panel/panel-xiaomi-ishtar-m1-seq.h
 @@ -0,0 +1,621 @@
@@ -1323,7 +1323,7 @@ index 000000000..1ef3f6024
 +
 diff --git a/drivers/gpu/drm/panel/panel-xiaomi-ishtar-m1.c b/drivers/gpu/drm/panel/panel-xiaomi-ishtar-m1.c
 new file mode 100644
-index 000000000..d9b429819
+index 000000000000..d9b4298199f3
 --- /dev/null
 +++ b/drivers/gpu/drm/panel/panel-xiaomi-ishtar-m1.c
 @@ -0,0 +1,621 @@
@@ -1949,7 +1949,7 @@ index 000000000..d9b429819
 +MODULE_DESCRIPTION("Panel driver for the Xiaomi 13 Ultra (ishtar) m1_42_02_0a DSC command mode AMOLED");
 +MODULE_LICENSE("GPL");
 diff --git a/include/drm/drm_mipi_dsi.h b/include/drm/drm_mipi_dsi.h
-index 7ff439672..7708e9012 100644
+index 7ff43967251e..7708e9012579 100644
 --- a/include/drm/drm_mipi_dsi.h
 +++ b/include/drm/drm_mipi_dsi.h
 @@ -140,6 +140,11 @@ struct mipi_dsi_host *of_find_mipi_dsi_host_by_node(struct device_node *node);

@@ -12,7 +12,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  2 files changed, 62 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
-index c9b2eefbd..d2a00bfc9 100644
+index c9b2eefbd7b0..d2a00bfc9ec3 100644
 --- a/drivers/ufs/core/ufshcd.c
 +++ b/drivers/ufs/core/ufshcd.c
 @@ -10960,6 +10960,43 @@ int ufshcd_runtime_resume(struct device *dev)
@@ -68,7 +68,7 @@ index c9b2eefbd..d2a00bfc9 100644
  
  	/*
 diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
-index a9ee9cd97..437d5564e 100644
+index a9ee9cd97b52..437d5564e108 100644
 --- a/drivers/ufs/host/ufs-qcom.c
 +++ b/drivers/ufs/host/ufs-qcom.c
 @@ -2534,6 +2534,7 @@ static unsigned long ufs_qcom_opp_freq_to_clk_freq(struct ufs_hba *hba,

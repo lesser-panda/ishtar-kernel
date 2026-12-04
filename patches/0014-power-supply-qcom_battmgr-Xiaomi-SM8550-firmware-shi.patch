@@ -13,7 +13,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  1 file changed, 837 insertions(+), 5 deletions(-)
 
 diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
-index 58e238e6f..f2abf2bd0 100644
+index 58e238e6fb2a..f2abf2bd028e 100644
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
 @@ -5,10 +5,15 @@

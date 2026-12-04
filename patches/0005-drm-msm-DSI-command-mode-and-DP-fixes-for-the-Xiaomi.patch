@@ -13,7 +13,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  2 files changed, 35 insertions(+), 4 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/dp/dp_ctrl.c b/drivers/gpu/drm/msm/dp/dp_ctrl.c
-index 47647fdec..9f30b4c39 100644
+index 47647fdec9de..9f30b4c39d38 100644
 --- a/drivers/gpu/drm/msm/dp/dp_ctrl.c
 +++ b/drivers/gpu/drm/msm/dp/dp_ctrl.c
 @@ -3,6 +3,7 @@
@@ -56,7 +56,7 @@ index 47647fdec..9f30b4c39 100644
  	phy_configure(phy, &ctrl->phy_opts);
  	phy_power_on(phy);
 diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
-index 78f0fd259..f4c457fd9 100644
+index 78f0fd259421..f4c457fd9d04 100644
 --- a/drivers/gpu/drm/msm/dsi/dsi_host.c
 +++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
 @@ -129,6 +129,7 @@ struct msm_dsi_host {

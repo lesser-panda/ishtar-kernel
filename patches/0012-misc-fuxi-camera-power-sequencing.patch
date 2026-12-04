@@ -14,7 +14,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  create mode 100644 drivers/misc/fuxi-camera-power.c
 
 diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
-index c40e89cc5..2e1d39ec7 100644
+index c40e89cc5724..2e1d39ec7c7c 100644
 --- a/drivers/misc/Kconfig
 +++ b/drivers/misc/Kconfig
 @@ -582,6 +582,12 @@ config TC9564_PCI
@@ -31,7 +31,7 @@ index c40e89cc5..2e1d39ec7 100644
  source "drivers/misc/c2port/Kconfig"
  source "drivers/misc/eeprom/Kconfig"
 diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
-index 7cc3d615d..bf1d99a26 100644
+index 7cc3d615d37a..bf1d99a260e7 100644
 --- a/drivers/misc/Makefile
 +++ b/drivers/misc/Makefile
 @@ -72,3 +72,4 @@ obj-y				+= amd-sbi/
@@ -41,7 +41,7 @@ index 7cc3d615d..bf1d99a26 100644
 +obj-$(CONFIG_FUXI_CAMERA_POWER)	+= fuxi-camera-power.o
 diff --git a/drivers/misc/fuxi-camera-power.c b/drivers/misc/fuxi-camera-power.c
 new file mode 100644
-index 000000000..3b33fc428
+index 000000000000..3b33fc428aac
 --- /dev/null
 +++ b/drivers/misc/fuxi-camera-power.c
 @@ -0,0 +1,199 @@

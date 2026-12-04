@@ -13,7 +13,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  2 files changed, 73 insertions(+), 6 deletions(-)
 
 diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
-index e136407c5..845f4c893 100644
+index e136407c56bf..845f4c893dbe 100644
 --- a/sound/soc/qcom/sc8280xp.c
 +++ b/sound/soc/qcom/sc8280xp.c
 @@ -91,6 +91,9 @@ struct qcom_snd_soc_common {
@@ -141,7 +141,7 @@ index e136407c5..845f4c893 100644
  };
  
 diff --git a/sound/soc/soc-ops.c b/sound/soc/soc-ops.c
-index b3a719604..2447b3e7b 100644
+index b3a719604ec7..2447b3e7b96c 100644
 --- a/sound/soc/soc-ops.c
 +++ b/sound/soc/soc-ops.c
 @@ -457,7 +457,9 @@ int snd_soc_limit_volume(struct snd_soc_card *card, const char *name, int max)

@@ -22,7 +22,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  12 files changed, 325 insertions(+), 16 deletions(-)
 
 diff --git a/drivers/net/ipa/data/ipa_data-v5.5.c b/drivers/net/ipa/data/ipa_data-v5.5.c
-index 741ae21d9..8cefca215 100644
+index 741ae21d9d78..8cefca215f0c 100644
 --- a/drivers/net/ipa/data/ipa_data-v5.5.c
 +++ b/drivers/net/ipa/data/ipa_data-v5.5.c
 @@ -135,7 +135,7 @@ static const struct ipa_gsi_endpoint_data ipa_gsi_endpoint_data[] = {
@@ -44,7 +44,7 @@ index 741ae21d9..8cefca215 100644
  	},
  	[IPA_ENDPOINT_MODEM_DL_NLO_TX] = {
 diff --git a/drivers/net/ipa/gsi.c b/drivers/net/ipa/gsi.c
-index 624649484..9dbbe4c84 100644
+index 624649484d62..9dbbe4c84fa2 100644
 --- a/drivers/net/ipa/gsi.c
 +++ b/drivers/net/ipa/gsi.c
 @@ -89,6 +89,7 @@
@@ -144,7 +144,7 @@ index 624649484..9dbbe4c84 100644
  	if (ret)
  		dev_err(gsi->dev, "error %d halting modem channel %u\n",
 diff --git a/drivers/net/ipa/gsi.h b/drivers/net/ipa/gsi.h
-index 9d8e05d95..4b2f8d9bd 100644
+index 9d8e05d950e3..4b2f8d9bd2d2 100644
 --- a/drivers/net/ipa/gsi.h
 +++ b/drivers/net/ipa/gsi.h
 @@ -207,6 +207,13 @@ int gsi_channel_stop(struct gsi *gsi, u32 channel_id);
@@ -162,7 +162,7 @@ index 9d8e05d95..4b2f8d9bd 100644
   * gsi_channel_reset() - Reset an allocated GSI channel
   * @gsi:	GSI pointer
 diff --git a/drivers/net/ipa/ipa.h b/drivers/net/ipa/ipa.h
-index 7ef10a4ff..e11413f1e 100644
+index 7ef10a4ff35e..e11413f1e8b4 100644
 --- a/drivers/net/ipa/ipa.h
 +++ b/drivers/net/ipa/ipa.h
 @@ -51,6 +51,7 @@ struct ipa_smp2p;
@@ -182,7 +182,7 @@ index 7ef10a4ff..e11413f1e 100644
  	dma_addr_t zero_addr;
  	void *zero_virt;
 diff --git a/drivers/net/ipa/ipa_endpoint.c b/drivers/net/ipa/ipa_endpoint.c
-index 0bd9b9fbb..766370f01 100644
+index 0bd9b9fbbf56..766370f017c3 100644
 --- a/drivers/net/ipa/ipa_endpoint.c
 +++ b/drivers/net/ipa/ipa_endpoint.c
 @@ -596,6 +596,24 @@ void ipa_endpoint_modem_pause_all(struct ipa *ipa, bool enable)
@@ -211,7 +211,7 @@ index 0bd9b9fbb..766370f01 100644
  int ipa_endpoint_modem_exception_reset_all(struct ipa *ipa)
  {
 diff --git a/drivers/net/ipa/ipa_endpoint.h b/drivers/net/ipa/ipa_endpoint.h
-index e7d8ae6c6..c2aca9a0e 100644
+index e7d8ae6c6f6a..c2aca9a0e706 100644
 --- a/drivers/net/ipa/ipa_endpoint.h
 +++ b/drivers/net/ipa/ipa_endpoint.h
 @@ -173,6 +173,8 @@ void ipa_endpoint_modem_hol_block_clear_all(struct ipa *ipa);
@@ -224,7 +224,7 @@ index e7d8ae6c6..c2aca9a0e 100644
  
  int ipa_endpoint_skb_tx(struct ipa_endpoint *endpoint, struct sk_buff *skb);
 diff --git a/drivers/net/ipa/ipa_mem.c b/drivers/net/ipa/ipa_mem.c
-index 078d32a18..691f4e104 100644
+index 078d32a18dbf..691f4e104d15 100644
 --- a/drivers/net/ipa/ipa_mem.c
 +++ b/drivers/net/ipa/ipa_mem.c
 @@ -7,6 +7,7 @@
@@ -330,7 +330,7 @@ index 078d32a18..691f4e104 100644
  
  /* Perform memory region-related initialization */
 diff --git a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
-index d84c1dbd3..39f30e8a7 100644
+index d84c1dbd3b1a..39f30e8a74c6 100644
 --- a/drivers/net/ipa/ipa_modem.c
 +++ b/drivers/net/ipa/ipa_modem.c
 @@ -9,6 +9,7 @@
@@ -382,7 +382,7 @@ index d84c1dbd3..39f30e8a7 100644
  
  	default:
 diff --git a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
-index d771f3a71..cb2a2ae1c 100644
+index d771f3a71f94..cb2a2ae1c4ce 100644
 --- a/drivers/net/ipa/ipa_qmi.c
 +++ b/drivers/net/ipa/ipa_qmi.c
 @@ -5,6 +5,7 @@
@@ -440,7 +440,7 @@ index d771f3a71..cb2a2ae1c 100644
  }
  
 diff --git a/drivers/net/ipa/ipa_qmi_msg.c b/drivers/net/ipa/ipa_qmi_msg.c
-index 51dc13a57..19967a14b 100644
+index 51dc13a577a5..19967a14b4fe 100644
 --- a/drivers/net/ipa/ipa_qmi_msg.c
 +++ b/drivers/net/ipa/ipa_qmi_msg.c
 @@ -250,6 +250,43 @@ const struct qmi_elem_info ipa_mem_range_ei[] = {
@@ -558,7 +558,7 @@ index 51dc13a57..19967a14b 100644
  		.data_type	= QMI_EOTI,
  	},
 diff --git a/drivers/net/ipa/ipa_qmi_msg.h b/drivers/net/ipa/ipa_qmi_msg.h
-index 644b8c271..d3f3aeb76 100644
+index 644b8c27108b..d3f3aeb76cbf 100644
 --- a/drivers/net/ipa/ipa_qmi_msg.h
 +++ b/drivers/net/ipa/ipa_qmi_msg.h
 @@ -27,7 +27,7 @@
@@ -616,7 +616,7 @@ index 644b8c271..d3f3aeb76 100644
  extern const struct qmi_elem_info ipa_init_modem_driver_rsp_ei[];
  
 diff --git a/net/qrtr/af_qrtr.c b/net/qrtr/af_qrtr.c
-index 45cb8e8c3..c785c1b06 100644
+index 45cb8e8c36ca..c785c1b065a2 100644
 --- a/net/qrtr/af_qrtr.c
 +++ b/net/qrtr/af_qrtr.c
 @@ -353,9 +353,18 @@ static int qrtr_node_enqueue(struct qrtr_node *node, struct sk_buff *skb,
