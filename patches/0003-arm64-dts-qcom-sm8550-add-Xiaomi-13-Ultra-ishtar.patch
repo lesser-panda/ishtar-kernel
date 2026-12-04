@@ -9,8 +9,8 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
  arch/arm64/boot/dts/qcom/Makefile             |    5 +
  .../dts/qcom/sm8550-xiaomi-ishtar-uboot.dts   |   12 +
- .../boot/dts/qcom/sm8550-xiaomi-ishtar.dts    | 1407 +++++++++++++++++
- 3 files changed, 1424 insertions(+)
+ .../boot/dts/qcom/sm8550-xiaomi-ishtar.dts    | 1416 +++++++++++++++++
+ 3 files changed, 1433 insertions(+)
  create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar-uboot.dts
  create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
 
@@ -50,10 +50,10 @@ index 000000000000..0a7f44eee770
 +/delete-node/ &{/memory@a0000000};
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
 new file mode 100644
-index 000000000000..38ed44b21e8c
+index 000000000000..7ee1f8382a22
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
-@@ -0,0 +1,1407 @@
+@@ -0,0 +1,1416 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Xiaomi 13 Ultra (ishtar) -- M1: first RAM boot.
@@ -1192,6 +1192,15 @@ index 000000000000..38ed44b21e8c
 +
 +&mdss_dp0 {
 +	status = "okay";
++};
++
++/*
++ * E060: allow HBR3 (8.1 Gbit/s per lane). Without link-frequencies the msm DP driver caps the link at HBR2
++ * (dp_link.c), which left 2 lanes at 8.64 Gbit/s (E035): too little for 3440x1440@100 or 4K60 at 8 bpc.
++ * Same list as the upstream X1E boards.
++ */
++&mdss_dp0_out {
++	link-frequencies = /bits/ 64 <1620000000 2700000000 5400000000 8100000000>;
 +};
 +
 +/* ======== E042 Audio: 2x CS35L41 speaker amps on SECONDARY_MI2S (SD1) ========
