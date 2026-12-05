@@ -9,8 +9,8 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
  drivers/input/touchscreen/Kconfig   |  11 +
  drivers/input/touchscreen/Makefile  |   1 +
- drivers/input/touchscreen/st-ftm5.c | 392 ++++++++++++++++++++++++++++
- 3 files changed, 404 insertions(+)
+ drivers/input/touchscreen/st-ftm5.c | 401 ++++++++++++++++++++++++++++
+ 3 files changed, 413 insertions(+)
  create mode 100644 drivers/input/touchscreen/st-ftm5.c
 
 diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
@@ -49,10 +49,10 @@ index bfd9de83389d..efa7796502f0 100644
  obj-$(CONFIG_TOUCHSCREEN_SUN4I)		+= sun4i-ts.o
 diff --git a/drivers/input/touchscreen/st-ftm5.c b/drivers/input/touchscreen/st-ftm5.c
 new file mode 100644
-index 000000000000..f59c0b163d72
+index 000000000000..3dce8afad683
 --- /dev/null
 +++ b/drivers/input/touchscreen/st-ftm5.c
-@@ -0,0 +1,392 @@
+@@ -0,0 +1,401 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * STMicroelectronics FingerTip FTM5 touchscreen (SPI), e.g. Xiaomi 13 (fuxi).
@@ -115,12 +115,12 @@ index 000000000000..f59c0b163d72
 +static int ftm5_write(struct ftm5 *ts, const u8 *cmd, size_t len)
 +{
 +	struct spi_transfer xfer = {
-+		.tx_buf = ts->tx,
++		.tx_buf = ts->txbuf,	/* DMA-safe, unlike the small tx[] */
 +		.len = len,
 +		.delay = { .value = FTM5_CS_DELAY_US, .unit = SPI_DELAY_UNIT_USECS },
 +	};
 +
-+	memcpy(ts->tx, cmd, len);
++	memcpy(ts->txbuf, cmd, len);
 +	return spi_sync_transfer(ts->spi, &xfer, 1);
 +}
 +
@@ -384,8 +384,15 @@ index 000000000000..f59c0b163d72
 +	if (ret)
 +		return ret;
 +
++	/*
++	 * Keep the IRQ off until sensing is configured: after reset the
++	 * controller holds /INT asserted, and the IRQ thread would drain the
++	 * FIFO through the same SPI buffers while the sense-off / THP-off /
++	 * sense-on commands below are being sent, corrupting them (touch then
++	 * stays dead until the next resume). Resume uses the same order.
++	 */
 +	ret = devm_request_threaded_irq(dev, spi->irq, NULL, ftm5_irq,
-+					IRQF_ONESHOT, "ftm5", ts);
++					IRQF_ONESHOT | IRQF_NO_AUTOEN, "ftm5", ts);
 +	if (ret)
 +		return dev_err_probe(dev, ret, "failed to request irq\n");
 +
@@ -393,7 +400,9 @@ index 000000000000..f59c0b163d72
 +	if (ret)
 +		return ret;
 +
-+	return ftm5_start_sensing(ts);
++	ret = ftm5_start_sensing(ts);
++	enable_irq(spi->irq);
++	return ret;
 +}
 +
 +static int ftm5_suspend(struct device *dev)

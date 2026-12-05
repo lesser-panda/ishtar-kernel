@@ -9,11 +9,11 @@ Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnx
 
 Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
- drivers/power/supply/qcom_battmgr.c | 842 +++++++++++++++++++++++++++-
- 1 file changed, 837 insertions(+), 5 deletions(-)
+ drivers/power/supply/qcom_battmgr.c | 846 +++++++++++++++++++++++++++-
+ 1 file changed, 841 insertions(+), 5 deletions(-)
 
 diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
-index 58e238e6fb2a..f2abf2bd028e 100644
+index 58e238e6fb2a..4c6156a37108 100644
 --- a/drivers/power/supply/qcom_battmgr.c
 +++ b/drivers/power/supply/qcom_battmgr.c
 @@ -5,10 +5,15 @@
@@ -241,15 +241,15 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  		val->intval = battmgr->status.soh_percent;
  		break;
  	case POWER_SUPPLY_PROP_TIME_TO_EMPTY_AVG:
-+		/* 65535 and -1 mean "unknown" on Xiaomi firmware */
++		/* UINT_MAX: the firmware said "unknown" (see the parser) */
 +		if (battmgr->shifted_props &&
-+		    battmgr->status.discharge_time >= U16_MAX)
++		    battmgr->status.discharge_time == UINT_MAX)
 +			return -ENODATA;
  		val->intval = battmgr->status.discharge_time;
  		break;
  	case POWER_SUPPLY_PROP_TIME_TO_FULL_AVG:
 +		if (battmgr->shifted_props &&
-+		    battmgr->status.charge_time >= U16_MAX)
++		    battmgr->status.charge_time == UINT_MAX)
 +			return -ENODATA;
  		val->intval = battmgr->status.charge_time;
  		break;
@@ -524,7 +524,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  			break;
  		case BATT_TEMP:
  			val = le32_to_cpu(resp->intval.value);
-@@ -1471,24 +1799,38 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+@@ -1471,24 +1799,42 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
  			break;
  		case BATT_CHG_COUNTER:
  			battmgr->info.charge_count = le32_to_cpu(resp->intval.value);
@@ -551,19 +551,23 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  			break;
  		case BATT_TTF_AVG:
  			battmgr->status.charge_time = le32_to_cpu(resp->intval.value);
-+			/* Xiaomi firmware reports minutes */
-+			if (battmgr->shifted_props && battmgr->status.charge_time < U16_MAX)
-+				battmgr->status.charge_time *= 60;
++			/* Xiaomi firmware reports minutes; 65535 and -1 mean "unknown" */
++			if (battmgr->shifted_props)
++				battmgr->status.charge_time =
++					battmgr->status.charge_time >= U16_MAX ? UINT_MAX :
++					battmgr->status.charge_time * 60;
  			break;
  		case BATT_TTE_AVG:
  			battmgr->status.discharge_time = le32_to_cpu(resp->intval.value);
 +			/* also minutes: 825 at 1142 mAh / 74 mA ≈ 15 h */
-+			if (battmgr->shifted_props && battmgr->status.discharge_time < U16_MAX)
-+				battmgr->status.discharge_time *= 60;
++			if (battmgr->shifted_props)
++				battmgr->status.discharge_time =
++					battmgr->status.discharge_time >= U16_MAX ? UINT_MAX :
++					battmgr->status.discharge_time * 60;
  			break;
  		case BATT_RESISTANCE:
  			battmgr->status.resistance = le32_to_cpu(resp->intval.value);
-@@ -1548,6 +1890,13 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+@@ -1548,6 +1894,13 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
  			break;
  		}
  		break;
@@ -577,7 +581,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  	case BATTMGR_WLS_PROPERTY_GET:
  		property = le32_to_cpu(resp->intval.property);
  		if (payload_len != sizeof(resp->intval)) {
-@@ -1587,6 +1936,11 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
+@@ -1587,6 +1940,11 @@ static void qcom_battmgr_sm8350_callback(struct qcom_battmgr *battmgr,
  	case BATTMGR_CHG_CTRL_LIMIT_EN:
  		battmgr->error = 0;
  		break;
@@ -589,7 +593,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  	default:
  		dev_warn(battmgr->dev, "unknown message %#x\n", opcode);
  		break;
-@@ -1611,6 +1965,9 @@ static void qcom_battmgr_callback(const void *data, size_t len, void *priv)
+@@ -1611,6 +1969,9 @@ static void qcom_battmgr_callback(const void *data, size_t len, void *priv)
  		qcom_battmgr_sm8350_callback(battmgr, data, len);
  }
  
@@ -599,7 +603,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  static void qcom_battmgr_enable_worker(struct work_struct *work)
  {
  	struct qcom_battmgr *battmgr = container_of(work, struct qcom_battmgr, enable_work);
-@@ -1624,6 +1981,56 @@ static void qcom_battmgr_enable_worker(struct work_struct *work)
+@@ -1624,6 +1985,56 @@ static void qcom_battmgr_enable_worker(struct work_struct *work)
  	ret = qcom_battmgr_request(battmgr, &req, sizeof(req));
  	if (ret)
  		dev_err(battmgr->dev, "failed to request power notifications\n");
@@ -656,7 +660,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  }
  
  static void qcom_battmgr_pdr_notify(void *priv, int state)
-@@ -1638,6 +2045,386 @@ static void qcom_battmgr_pdr_notify(void *priv, int state)
+@@ -1638,6 +2049,386 @@ static void qcom_battmgr_pdr_notify(void *priv, int state)
  	}
  }
  
@@ -1043,7 +1047,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  static const struct of_device_id qcom_battmgr_of_variants[] = {
  	{ .compatible = "qcom,glymur-pmic-glink", .data = (void *)QCOM_BATTMGR_X1E80100 },
  	{ .compatible = "qcom,kaanapali-pmic-glink", .data = (void *)QCOM_BATTMGR_SM8550 },
-@@ -1685,6 +2472,30 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+@@ -1685,6 +2476,30 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
  	else
  		battmgr->variant = QCOM_BATTMGR_SM8350;
  
@@ -1074,7 +1078,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  	ret = qcom_battmgr_charge_control_thresholds_init(battmgr);
  	if (ret < 0)
  		return dev_err_probe(dev, ret,
-@@ -1717,7 +2528,9 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+@@ -1717,7 +2532,9 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
  			return dev_err_probe(dev, PTR_ERR(battmgr->wls_psy),
  					     "failed to register wireless charing power supply\n");
  	} else {
@@ -1085,7 +1089,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  			psy_desc = &sm8550_bat_psy_desc;
  		else
  			psy_desc = &sm8350_bat_psy_desc;
-@@ -1738,6 +2551,11 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+@@ -1738,6 +2555,11 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
  					     "failed to register wireless charing power supply\n");
  	}
  
@@ -1097,7 +1101,7 @@ index 58e238e6fb2a..f2abf2bd028e 100644
  	ret = devm_work_autocancel(dev, &battmgr->enable_work,
  				   qcom_battmgr_enable_worker);
  	if (ret)
-@@ -1752,6 +2570,20 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+@@ -1752,6 +2574,20 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
  
  	pmic_glink_client_register(battmgr->client);
  

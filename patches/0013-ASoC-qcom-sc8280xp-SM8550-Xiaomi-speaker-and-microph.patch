@@ -13,7 +13,7 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  2 files changed, 73 insertions(+), 6 deletions(-)
 
 diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
-index e136407c56bf..845f4c893dbe 100644
+index e136407c56bf..9ab747e23880 100644
 --- a/sound/soc/qcom/sc8280xp.c
 +++ b/sound/soc/qcom/sc8280xp.c
 @@ -91,6 +91,9 @@ struct qcom_snd_soc_common {
@@ -69,7 +69,7 @@ index e136407c56bf..845f4c893dbe 100644
 +			for_each_rtd_codec_dais(rtd, i, codec_dai) {
 +				ret = snd_soc_dai_set_fmt(codec_dai,
 +							  data->priv->codec_dai_fmt);
-+				if (ret && ret != -EOPNOTSUPP)
++				if (ret && ret != -ENOTSUPP && ret != -EOPNOTSUPP)
 +					return ret;
 +			}
 +			codec_dai = snd_soc_rtd_to_codec(rtd, 0);
@@ -98,13 +98,13 @@ index e136407c56bf..845f4c893dbe 100644
 +			for_each_rtd_codec_dais(rtd, i, codec_dai) {
 +				ret = snd_soc_dai_set_sysclk(codec_dai, 0, bclk_freq,
 +							     SND_SOC_CLOCK_IN);
-+				if (ret && ret != -EOPNOTSUPP)
++				if (ret && ret != -ENOTSUPP && ret != -EOPNOTSUPP)
 +					return ret;
 +
 +				ret = snd_soc_component_set_sysclk(codec_dai->component,
 +								   0, 0, bclk_freq,
 +								   SND_SOC_CLOCK_IN);
-+				if (ret && ret != -EOPNOTSUPP)
++				if (ret && ret != -ENOTSUPP && ret != -EOPNOTSUPP)
 +					return ret;
 +			}
 +		}

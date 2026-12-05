@@ -9,8 +9,8 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
  arch/arm64/boot/dts/qcom/Makefile             |    5 +
  .../dts/qcom/sm8550-xiaomi-ishtar-uboot.dts   |   12 +
- .../boot/dts/qcom/sm8550-xiaomi-ishtar.dts    | 1436 +++++++++++++++++
- 3 files changed, 1453 insertions(+)
+ .../boot/dts/qcom/sm8550-xiaomi-ishtar.dts    | 1454 +++++++++++++++++
+ 3 files changed, 1471 insertions(+)
  create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar-uboot.dts
  create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
 
@@ -50,10 +50,10 @@ index 000000000000..0a7f44eee770
 +/delete-node/ &{/memory@a0000000};
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
 new file mode 100644
-index 000000000000..23b5070581d0
+index 000000000000..2a7418541c00
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
-@@ -0,0 +1,1436 @@
+@@ -0,0 +1,1454 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Xiaomi 13 Ultra (ishtar) -- M1: first RAM boot.
@@ -191,7 +191,7 @@ index 000000000000..23b5070581d0
 +		};
 +	};
 +
-+	vph_pwr: vph-pwr-regulator {
++	vph_pwr: regulator-vph-pwr {
 +		compatible = "regulator-fixed";
 +		regulator-name = "vph_pwr";
 +		regulator-min-microvolt = <3700000>;
@@ -527,7 +527,7 @@ index 000000000000..23b5070581d0
 +		vdd-l1-l2-supply = <&vreg_s4g_1p3>;
 +		vdd-l3-l4-supply = <&vreg_bob2>;
 +		vdd-l5-supply = <&vreg_s6g_1p8>;
-+		vdd-l6-supply = <&vreg_s6g_1p8>;
++		vdd-l6-supply = <&vreg_bob1>;
 +		vdd-l7-supply = <&vreg_bob1>;
 +
 +		vreg_l1m_1p056: ldo1 {
@@ -662,7 +662,24 @@ index 000000000000..23b5070581d0
 +};
 +
 +&sleep_clk {
-+	clock-frequency = <32000>;
++	clock-frequency = <32764>;
++};
++
++/* the four PM8550VS: temperature alarms and their thermal zones (pm8550vs.dtsi leaves them disabled) */
++&pm8550vs_c {
++	status = "okay";
++};
++
++&pm8550vs_d {
++	status = "okay";
++};
++
++&pm8550vs_e {
++	status = "okay";
++};
++
++&pm8550vs_g {
++	status = "okay";
 +};
 +
 +/*
@@ -1210,7 +1227,8 @@ index 000000000000..23b5070581d0
 + * This phone's vendor DT: amps on qupv3_se5_i2c (i2c@a94000, GPIO52/53, 400 kHz class), B@0x40 reset GPIO90 irq GPIO99,
 + * T@0x42 reset GPIO89 irq GPIO98 (level low), boost 4000 mA / 1000 nH / 15 uF, asp-sdout-hiz 3, gpio2 src 4 output;
 + * sound card uses sec_tdm_pinctrl = tdm1_* = i2s1 GPIO121..124, dout GPIO124 (i2s1_data1). No receiver mux GPIO on ishtar.
-+ * Amps run WITHOUT the Cirrus DSP speaker protection; the machine driver caps digital volume at 0 dB (816). */
++ * Amps run WITHOUT the Cirrus DSP speaker protection. The machine driver does NOT cap the digital volume for this
++ * card (user choice: full hardware range); the UCM sets the vendor levels (Digital 816 = 0 dB, Analog 18). */
 +/ {
 +	sound: sound {
 +		compatible = "xiaomi,ishtar-sndcard";
