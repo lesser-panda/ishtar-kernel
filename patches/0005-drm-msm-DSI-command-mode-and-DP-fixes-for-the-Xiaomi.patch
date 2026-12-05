@@ -8,10 +8,100 @@ Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnx
 
 Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
- drivers/gpu/drm/msm/dp/dp_ctrl.c   | 11 +++++++++--
- drivers/gpu/drm/msm/dsi/dsi_host.c | 28 ++++++++++++++++++++++++++--
- 2 files changed, 35 insertions(+), 4 deletions(-)
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 12 ++++++++
+ .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |  2 ++
+ drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 ++++++++--
+ drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h    |  4 +++
+ drivers/gpu/drm/msm/dp/dp_ctrl.c              | 11 ++++++--
+ drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 +++++++++++++++++--
+ 6 files changed, 65 insertions(+), 7 deletions(-)
 
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+index 0a6be69a3e83..b5fbfe932ea0 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
+@@ -1343,6 +1343,18 @@ static void dpu_encoder_virt_atomic_enable(struct drm_encoder *drm_enc,
+ 	dpu_enc = to_dpu_encoder_virt(drm_enc);
+ 	dpu_enc->dsc = dpu_encoder_get_dsc_config(drm_enc);
+ 
++	/*
++	 * PINGPONGs taken over from a DSC user may still route into DSC
++	 * (PP_DSC_MODE is only cleared by the video/writeback cleanup).
++	 */
++	if (!dpu_enc->dsc) {
++		int i;
++
++		for (i = 0; i < MAX_CHANNELS_PER_ENC; i++)
++			if (dpu_enc->hw_pp[i] && dpu_enc->hw_pp[i]->ops.disable_dsc)
++				dpu_enc->hw_pp[i]->ops.disable_dsc(dpu_enc->hw_pp[i]);
++	}
++
+ 	atomic_set(&dpu_enc->frame_done_timeout_cnt, 0);
+ 
+ 	mutex_lock(&dpu_enc->enc_lock);
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+index 2ac517db50fc..21fcae1a680c 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
+@@ -312,6 +312,8 @@ static void dpu_encoder_phys_vid_setup_timing_engine(
+ 	intf_cfg.dsc = dpu_encoder_helper_get_dsc(phys_enc);
+ 	if (intf_cfg.mode_3d && phys_enc->hw_pp->merge_3d)
+ 		intf_cfg.merge_3d = phys_enc->hw_pp->merge_3d->idx;
++	/* a single interface owns its CTL: drop whatever a previous user left */
++	intf_cfg.exclusive = phys_enc->split_role == ENC_ROLE_SOLO;
+ 
+ 	spin_lock_irqsave(phys_enc->enc_spinlock, lock_flags);
+ 	phys_enc->hw_intf->ops.setup_timing_gen(phys_enc->hw_intf,
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c
+index e8729fe1cfef..496ecfc490cd 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c
+@@ -589,11 +589,20 @@ static void dpu_hw_ctl_intf_cfg_v1(struct dpu_hw_ctl *ctx,
+ 	if (cfg->intf_mode_sel == DPU_CTL_MODE_SEL_CMD)
+ 		mode_sel |= BIT(17);
+ 
+-	intf_active = DPU_REG_READ(c, CTL_INTF_ACTIVE);
+ 	wb_active = DPU_REG_READ(c, CTL_WB_ACTIVE);
+ 	cwb_active = DPU_REG_READ(c, CTL_CWB_ACTIVE);
+-	dsc_active = DPU_REG_READ(c, CTL_DSC_ACTIVE);
+-	merge_3d_active = DPU_REG_READ(c, CTL_MERGE_3D_ACTIVE);
++	/*
++	 * The active registers are read-modify-write so that two interfaces of
++	 * a split display can share the CTL. A CTL handed to a single interface
++	 * may still carry the blocks of its previous user (a command mode
++	 * encoder's disable does not reset them): stale INTF/DSC bits keep the
++	 * new pipeline from ever completing a frame.
++	 */
++	if (!cfg->exclusive) {
++		intf_active = DPU_REG_READ(c, CTL_INTF_ACTIVE);
++		dsc_active = DPU_REG_READ(c, CTL_DSC_ACTIVE);
++		merge_3d_active = DPU_REG_READ(c, CTL_MERGE_3D_ACTIVE);
++	}
+ 
+ 	if (cfg->intf)
+ 		intf_active |= BIT(cfg->intf - INTF_0);
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h
+index e535bf013825..09eb69f79aef 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h
+@@ -45,6 +45,9 @@ struct dpu_hw_stage_cfg {
+  * @stream_sel:            Stream selection for multi-stream interfaces
+  * @dsc:                   DSC BIT masks used
+  * @cwb:                   CWB BIT masks used
++ * @exclusive:             the caller is the only interface on this CTL: program
++ *                         the INTF, DSC and MERGE_3D active bits from zero
++ *                         instead of adding to what the CTL still holds
+  */
+ struct dpu_hw_intf_cfg {
+ 	enum dpu_intf intf;
+@@ -57,6 +60,7 @@ struct dpu_hw_intf_cfg {
+ 	int stream_sel;
+ 	unsigned int cwb;
+ 	unsigned int dsc;
++	bool exclusive;
+ };
+ 
+ /**
 diff --git a/drivers/gpu/drm/msm/dp/dp_ctrl.c b/drivers/gpu/drm/msm/dp/dp_ctrl.c
 index 47647fdec9de..9f30b4c39d38 100644
 --- a/drivers/gpu/drm/msm/dp/dp_ctrl.c
