@@ -8,16 +8,16 @@ Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnx
 
 Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
- drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 12 ++++++++
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 32 +++++++++++++++++++
  .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |  2 ++
- drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 ++++++++--
+ drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 +++++++--
  drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h    |  4 +++
- drivers/gpu/drm/msm/dp/dp_ctrl.c              | 11 ++++++--
- drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 +++++++++++++++++--
- 6 files changed, 65 insertions(+), 7 deletions(-)
+ drivers/gpu/drm/msm/dp/dp_ctrl.c              | 11 +++++--
+ drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 ++++++++++++++--
+ 6 files changed, 85 insertions(+), 7 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
-index 0a6be69a3e83..b5fbfe932ea0 100644
+index 0a6be69a3e83..2490ad2d8ac4 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 @@ -1343,6 +1343,18 @@ static void dpu_encoder_virt_atomic_enable(struct drm_encoder *drm_enc,
@@ -39,6 +39,40 @@ index 0a6be69a3e83..b5fbfe932ea0 100644
  	atomic_set(&dpu_enc->frame_done_timeout_cnt, 0);
  
  	mutex_lock(&dpu_enc->enc_lock);
+@@ -1380,6 +1392,8 @@ static void dpu_encoder_virt_atomic_enable(struct drm_encoder *drm_enc,
+ 	mutex_unlock(&dpu_enc->enc_lock);
+ }
+ 
++static void dpu_encoder_unprep_dsc(struct dpu_encoder_virt *dpu_enc);
++
+ static void dpu_encoder_virt_atomic_disable(struct drm_encoder *drm_enc,
+ 					struct drm_atomic_commit *state)
+ {
+@@ -1417,6 +1431,24 @@ static void dpu_encoder_virt_atomic_disable(struct drm_encoder *drm_enc,
+ 	if (dpu_enc->cur_master && dpu_enc->cur_master->ops.disable)
+ 		dpu_enc->cur_master->ops.disable(dpu_enc->cur_master);
+ 
++	/*
++	 * Command mode encoders do not run dpu_encoder_helper_phys_cleanup(),
++	 * so their DSC blocks would stay enabled and bound to the PINGPONGs.
++	 * Whatever gets those PINGPONGs next (e.g. DP after the DSI panel is
++	 * switched off) feeds the stale DSC, never fetches and underflows
++	 * every frame. Unprepare DSC and latch it on this encoder's own CTL,
++	 * where those DSCs are still active.
++	 */
++	if (dpu_enc->disp_info.is_cmd_mode && dpu_enc->dsc &&
++	    dpu_enc->cur_master && dpu_enc->cur_master->hw_ctl) {
++		struct dpu_hw_ctl *ctl = dpu_enc->cur_master->hw_ctl;
++
++		dpu_encoder_unprep_dsc(dpu_enc);
++		ctl->ops.trigger_flush(ctl);
++		ctl->ops.trigger_start(ctl);
++		ctl->ops.clear_pending_flush(ctl);
++	}
++
+ 
+ 	/* after phys waits for frame-done, should be no more frames pending */
+ 	if (atomic_xchg(&dpu_enc->frame_done_timeout_ms, 0)) {
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
 index 2ac517db50fc..21fcae1a680c 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder_phys_vid.c
