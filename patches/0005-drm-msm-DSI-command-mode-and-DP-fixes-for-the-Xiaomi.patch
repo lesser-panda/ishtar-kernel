@@ -8,16 +8,16 @@ Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnx
 
 Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
- drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 32 +++++++++++++++++++
- .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |  2 ++
- drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 +++++++--
- drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h    |  4 +++
- drivers/gpu/drm/msm/dp/dp_ctrl.c              | 11 +++++--
- drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 ++++++++++++++--
- 6 files changed, 85 insertions(+), 7 deletions(-)
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 47 +++++++++++++++++++
+ .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |  2 +
+ drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 ++++--
+ drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h    |  4 ++
+ drivers/gpu/drm/msm/dp/dp_ctrl.c              | 11 ++++-
+ drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 ++++++++++-
+ 6 files changed, 100 insertions(+), 7 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
-index 0a6be69a3e83..2490ad2d8ac4 100644
+index 0a6be69a3e83..352d26e61644 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 @@ -1343,6 +1343,18 @@ static void dpu_encoder_virt_atomic_enable(struct drm_encoder *drm_enc,
@@ -48,7 +48,7 @@ index 0a6be69a3e83..2490ad2d8ac4 100644
  static void dpu_encoder_virt_atomic_disable(struct drm_encoder *drm_enc,
  					struct drm_atomic_commit *state)
  {
-@@ -1417,6 +1431,24 @@ static void dpu_encoder_virt_atomic_disable(struct drm_encoder *drm_enc,
+@@ -1417,6 +1431,39 @@ static void dpu_encoder_virt_atomic_disable(struct drm_encoder *drm_enc,
  	if (dpu_enc->cur_master && dpu_enc->cur_master->ops.disable)
  		dpu_enc->cur_master->ops.disable(dpu_enc->cur_master);
  
@@ -57,14 +57,29 @@ index 0a6be69a3e83..2490ad2d8ac4 100644
 +	 * so their DSC blocks would stay enabled and bound to the PINGPONGs.
 +	 * Whatever gets those PINGPONGs next (e.g. DP after the DSI panel is
 +	 * switched off) feeds the stale DSC, never fetches and underflows
-+	 * every frame. Unprepare DSC and latch it on this encoder's own CTL,
-+	 * where those DSCs are still active.
++	 * every frame. The CTL would also keep its INTF/DSC active bits, so
++	 * when the panel comes back on another CTL two CTLs drive its INTF
++	 * ("ctl start interrupt wait failed" on every frame). Unprepare DSC,
++	 * release the CTL's active blocks and latch both on this encoder's
++	 * own CTL, in the order dpu_encoder_helper_phys_cleanup() uses
++	 * (without its CTL and mixer resets).
 +	 */
 +	if (dpu_enc->disp_info.is_cmd_mode && dpu_enc->dsc &&
 +	    dpu_enc->cur_master && dpu_enc->cur_master->hw_ctl) {
-+		struct dpu_hw_ctl *ctl = dpu_enc->cur_master->hw_ctl;
++		struct dpu_encoder_phys *phys = dpu_enc->cur_master;
++		struct dpu_hw_ctl *ctl = phys->hw_ctl;
++		struct dpu_hw_intf_cfg intf_cfg = { 0 };
++
++		intf_cfg.dsc = dpu_encoder_helper_get_dsc(phys);
++		intf_cfg.mode_3d = dpu_encoder_helper_get_3d_blend_mode(phys);
++		if (phys->hw_intf)
++			intf_cfg.intf = phys->hw_intf->idx;
++		if (phys->hw_pp && phys->hw_pp->merge_3d)
++			intf_cfg.merge_3d = phys->hw_pp->merge_3d->idx;
 +
 +		dpu_encoder_unprep_dsc(dpu_enc);
++		if (ctl->ops.reset_intf_cfg)
++			ctl->ops.reset_intf_cfg(ctl, &intf_cfg);
 +		ctl->ops.trigger_flush(ctl);
 +		ctl->ops.trigger_start(ctl);
 +		ctl->ops.clear_pending_flush(ctl);
