@@ -9,8 +9,8 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
  arch/arm64/boot/dts/qcom/Makefile             |    5 +
  .../dts/qcom/sm8550-xiaomi-ishtar-uboot.dts   |   12 +
- .../boot/dts/qcom/sm8550-xiaomi-ishtar.dts    | 1454 +++++++++++++++++
- 3 files changed, 1471 insertions(+)
+ .../boot/dts/qcom/sm8550-xiaomi-ishtar.dts    | 1456 +++++++++++++++++
+ 3 files changed, 1473 insertions(+)
  create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar-uboot.dts
  create mode 100644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
 
@@ -50,10 +50,10 @@ index 000000000000..0a7f44eee770
 +/delete-node/ &{/memory@a0000000};
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
 new file mode 100644
-index 000000000000..2a7418541c00
+index 000000000000..53c3c0cbb9c0
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-ishtar.dts
-@@ -0,0 +1,1454 @@
+@@ -0,0 +1,1456 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * Xiaomi 13 Ultra (ishtar) -- M1: first RAM boot.
@@ -608,6 +608,8 @@ index 000000000000..2a7418541c00
 +	dr_mode = "otg";
 +	usb-role-switch;
 +	role-switch-default-mode = "peripheral";
++	/* E083: arm the PHY wakeup interrupts (PDC) in suspend, so a keyboard or mouse on the dock can wake the phone */
++	wakeup-source;
 +	phys = <&usb_1_hsphy>, <&usb_dp_qmpphy QMP_USB43DP_USB3_PHY>;
 +	phy-names = "usb2-phy", "usb3-phy";
 +	status = "okay";
