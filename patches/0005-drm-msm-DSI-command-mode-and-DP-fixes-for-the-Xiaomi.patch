@@ -1,27 +1,27 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 00:00:00 +0000
-Subject: [PATCH 05/14] drm/msm: DSI command mode and DP fixes for the Xiaomi
+Subject: [PATCH 05/15] drm/msm: DSI command mode and DP fixes for the Xiaomi
  SM8550 panels
 
 Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnxx/xiaomi13-fuxi-linux-ubuntu26.10-kernel7.3 (commit 0684649), with changes from the Xiaomi 13 Ultra (ishtar) bring-up.
 
 Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
- drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 59 +++++++++++++++++
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 58 +++++++++++++++++++
  .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |  2 +
  drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 ++++-
  drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h    |  4 ++
- drivers/gpu/drm/msm/dp/dp_audio.c             | 63 +++++++++++++++----
+ drivers/gpu/drm/msm/dp/dp_audio.c             | 30 ++++++++++
  drivers/gpu/drm/msm/dp/dp_audio.h             |  3 +
  drivers/gpu/drm/msm/dp/dp_ctrl.c              | 11 +++-
- drivers/gpu/drm/msm/dp/dp_display.c           | 31 +++++++--
- drivers/gpu/drm/msm/dp/dp_display.h           |  6 ++
+ drivers/gpu/drm/msm/dp/dp_display.c           | 20 ++++++-
+ drivers/gpu/drm/msm/dp/dp_display.h           |  2 +
  drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 ++++++++-
- 10 files changed, 198 insertions(+), 24 deletions(-)
+ 10 files changed, 164 insertions(+), 9 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
-index 0a6be69a3e83..629c878d2376 100644
+index 0a6be69a3e83..7249fa0fa31f 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 +++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 @@ -1380,6 +1380,8 @@ static void dpu_encoder_virt_atomic_enable(struct drm_encoder *drm_enc,
@@ -42,7 +42,7 @@ index 0a6be69a3e83..629c878d2376 100644
  
  	/* after phys waits for frame-done, should be no more frames pending */
  	if (atomic_xchg(&dpu_enc->frame_done_timeout_ms, 0)) {
-@@ -2248,6 +2252,61 @@ static void dpu_encoder_unprep_dsc(struct dpu_encoder_virt *dpu_enc)
+@@ -2248,6 +2252,60 @@ static void dpu_encoder_unprep_dsc(struct dpu_encoder_virt *dpu_enc)
  	}
  }
  
@@ -96,7 +96,6 @@ index 0a6be69a3e83..629c878d2376 100644
 +
 +	for (i = 0; i < num_ctls; i++) {
 +		ctls[i]->ops.trigger_flush(ctls[i]);
-+		ctls[i]->ops.trigger_start(ctls[i]);
 +		ctls[i]->ops.clear_pending_flush(ctls[i]);
 +	}
 +}
@@ -168,61 +167,20 @@ index e535bf013825..09eb69f79aef 100644
  
  /**
 diff --git a/drivers/gpu/drm/msm/dp/dp_audio.c b/drivers/gpu/drm/msm/dp/dp_audio.c
-index 8960f015612d..6df4d1ca6f8a 100644
+index 8960f015612d..2cfdbc455e03 100644
 --- a/drivers/gpu/drm/msm/dp/dp_audio.c
 +++ b/drivers/gpu/drm/msm/dp/dp_audio.c
-@@ -293,6 +293,8 @@ int msm_dp_audio_prepare(struct drm_bridge *bridge,
- 		goto end;
- 	}
- 
-+	guard(mutex)(&msm_dp_display->audio_lock);
-+
- 	audio->channels = params->channels;
- 
- 	msm_dp_audio_setup_sdp(audio);
-@@ -301,6 +303,7 @@ int msm_dp_audio_prepare(struct drm_bridge *bridge,
- 	msm_dp_audio_enable(audio, true);
- 	msm_dp_display_signal_audio_start(msm_dp_display);
- 	msm_dp_display->audio_enabled = true;
-+	msm_dp_display->audio_resume = false;
- 
- end:
- 	return rc;
-@@ -319,22 +322,58 @@ void msm_dp_audio_shutdown(struct drm_bridge *bridge,
+@@ -319,6 +319,9 @@ void msm_dp_audio_shutdown(struct drm_bridge *bridge,
  		return;
  	}
  
--	/*
--	 * if audio was not enabled there is no need
--	 * to execute the shutdown and we can bail out early.
--	 * This also makes sure that we dont cause an unclocked
--	 * access when audio subsystem calls this without DP being
--	 * connected. is_connected cannot be used here as its set
--	 * to false earlier than this call
--	 */
--	if (!msm_dp_display->audio_enabled)
--		return;
--
--	msm_dp_audio_enable(audio, false);
-+	scoped_guard(mutex, &msm_dp_display->audio_lock) {
-+		/* the stream is gone: nothing to re-arm on the next display enable */
-+		msm_dp_display->audio_resume = false;
++	/* the stream is gone: nothing to re-arm on the next display enable */
++	msm_dp_display->audio_resume = false;
 +
-+		/*
-+		 * if audio was not enabled there is no need
-+		 * to execute the shutdown and we can bail out early.
-+		 * This also makes sure that we dont cause an unclocked
-+		 * access when audio subsystem calls this without DP being
-+		 * connected. is_connected cannot be used here as its set
-+		 * to false earlier than this call
-+		 */
-+		if (!msm_dp_display->audio_enabled)
-+			return;
-+
-+		msm_dp_audio_enable(audio, false);
-+		msm_dp_display->audio_enabled = false;
-+	}
- 	/* signal the dp display to safely shutdown clocks */
+ 	/*
+ 	 * if audio was not enabled there is no need
+ 	 * to execute the shutdown and we can bail out early.
+@@ -335,6 +338,33 @@ void msm_dp_audio_shutdown(struct drm_bridge *bridge,
  	msm_dp_display_signal_audio_complete(msm_dp_display);
  }
  
@@ -237,11 +195,8 @@ index 8960f015612d..6df4d1ca6f8a 100644
 +{
 +	struct msm_dp_audio_private *audio;
 +
-+	guard(mutex)(&msm_dp_display->audio_lock);
-+
-+	if (!msm_dp_display->audio_resume || !msm_dp_display->power_on)
++	if (!msm_dp_display->power_on)
 +		return;
-+	msm_dp_display->audio_resume = false;
 +
 +	audio = msm_dp_audio_get_data(msm_dp_display);
 +	if (IS_ERR(audio))
@@ -317,58 +272,36 @@ index 47647fdec9de..9f30b4c39d38 100644
  	phy_configure(phy, &ctrl->phy_opts);
  	phy_power_on(phy);
 diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
-index c0c150e2c575..5d86ac6dc56a 100644
+index c0c150e2c575..be32a78684d2 100644
 --- a/drivers/gpu/drm/msm/dp/dp_display.c
 +++ b/drivers/gpu/drm/msm/dp/dp_display.c
-@@ -700,6 +700,9 @@ static int msm_dp_display_post_enable(struct msm_dp *msm_dp_display)
+@@ -700,6 +700,11 @@ static int msm_dp_display_post_enable(struct msm_dp *msm_dp_display)
  	/* signal the connect event late to synchronize video and display */
  	msm_dp_display_handle_plugged_change(msm_dp_display, true);
  
-+	if (dp->audio_supported)
++	if (dp->audio_supported && msm_dp_display->audio_resume) {
++		msm_dp_display->audio_resume = false;
 +		msm_dp_audio_resume(msm_dp_display);
++	}
 +
  	if (msm_dp_display->psr_supported)
  		msm_dp_ctrl_config_psr(dp->ctrl, dp->panel);
  
-@@ -710,15 +713,24 @@ static void msm_dp_display_audio_notify_disable(struct msm_dp_display_private *d
- {
- 	struct msm_dp *msm_dp_display = &dp->msm_dp_display;
- 
--	/* wait only if audio was enabled */
--	if (msm_dp_display->audio_enabled) {
-+	bool enabled;
-+
-+	scoped_guard(mutex, &msm_dp_display->audio_lock)
-+		enabled = msm_dp_display->audio_enabled;
-+
-+	/* wait only if audio was enabled; not under audio_lock: shutdown takes it */
-+	if (enabled) {
+@@ -715,8 +720,11 @@ static void msm_dp_display_audio_notify_disable(struct msm_dp_display_private *d
  		/* signal the disconnect event */
  		msm_dp_display_handle_plugged_change(msm_dp_display, false);
--		if (!wait_for_completion_timeout(&dp->audio_comp,
+ 		if (!wait_for_completion_timeout(&dp->audio_comp,
 -				HZ * 5))
 -			DRM_ERROR("audio comp timeout\n");
-+		wait_for_completion_timeout(&dp->audio_comp, HZ * 5);
++				HZ * 5)) {
++			/* the stream is still open: resume it after enable */
++			drm_dbg_dp(dp->drm_dev, "audio still open, re-armed on enable\n");
++			msm_dp_display->audio_resume = true;
++		}
  	}
  
-+	guard(mutex)(&msm_dp_display->audio_lock);
-+	/* still enabled: the stream was not shut down, resume it after enable */
-+	if (msm_dp_display->audio_enabled) {
-+		drm_dbg_dp(dp->drm_dev, "audio still open, re-armed on enable\n");
-+		msm_dp_display->audio_resume = true;
-+	}
  	msm_dp_display->audio_enabled = false;
- }
- 
-@@ -1265,6 +1277,7 @@ static int msm_dp_display_probe(struct platform_device *pdev)
- 	dp->hpd_isr_status = 0;
- 
- 	mutex_init(&dp->plugged_lock);
-+	mutex_init(&dp->msm_dp_display.audio_lock);
- 
- 	rc = msm_dp_display_get_io(dp);
- 	if (rc)
-@@ -1521,6 +1534,14 @@ void msm_dp_display_atomic_disable(struct msm_dp *dp)
+@@ -1521,6 +1529,14 @@ void msm_dp_display_atomic_disable(struct msm_dp *dp)
  	if (!dp->power_on)
  		return;
  
@@ -384,24 +317,12 @@ index c0c150e2c575..5d86ac6dc56a 100644
  }
  
 diff --git a/drivers/gpu/drm/msm/dp/dp_display.h b/drivers/gpu/drm/msm/dp/dp_display.h
-index 83117e7619f3..4a258a1803c0 100644
+index 83117e7619f3..a262d0da1137 100644
 --- a/drivers/gpu/drm/msm/dp/dp_display.h
 +++ b/drivers/gpu/drm/msm/dp/dp_display.h
-@@ -6,6 +6,8 @@
- #ifndef _DP_DISPLAY_H_
- #define _DP_DISPLAY_H_
- 
-+#include <linux/mutex.h>
-+
- #include "dp_panel.h"
- #include "disp/msm_disp_snapshot.h"
- 
-@@ -17,7 +19,11 @@ struct msm_dp {
- 	struct drm_connector *connector;
+@@ -18,6 +18,8 @@ struct msm_dp {
  	struct drm_bridge *next_bridge;
  	struct drm_bridge *bridge;
-+	/* audio_lock serializes audio_enabled/audio_resume and the audio engine setup */
-+	struct mutex audio_lock;
  	bool audio_enabled;
 +	/* an audio stream stayed open across a display disable: re-arm it on enable */
 +	bool audio_resume;
