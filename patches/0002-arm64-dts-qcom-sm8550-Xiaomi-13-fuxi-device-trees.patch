@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 00:00:00 +0000
-Subject: [PATCH 02/15] arm64: dts: qcom: sm8550: Xiaomi 13 (fuxi) device trees
+Subject: [PATCH 02/16] arm64: dts: qcom: sm8550: Xiaomi 13 (fuxi) device trees
 
 Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnxx/xiaomi13-fuxi-linux-ubuntu26.10-kernel7.3 (commit 0684649), unchanged.
 

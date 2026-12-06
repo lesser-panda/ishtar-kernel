@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 00:00:00 +0000
-Subject: [PATCH 15/15] power: supply: qcom_battmgr: Xiaomi SM8550 firmware
+Subject: [PATCH 16/16] power: supply: qcom_battmgr: Xiaomi SM8550 firmware
  (shifted properties, XM properties, charge limit, battery auth, board
  temperature)
 
