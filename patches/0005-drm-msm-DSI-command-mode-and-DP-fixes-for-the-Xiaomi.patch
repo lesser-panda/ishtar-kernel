@@ -8,16 +8,16 @@ Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnx
 
 Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
- drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 58 +++++++++++++++++++
+ drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 58 ++++++++++++++++
  .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |  2 +
- drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 ++++-
+ drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 +++-
  drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.h    |  4 ++
- drivers/gpu/drm/msm/dp/dp_audio.c             | 30 ++++++++++
+ drivers/gpu/drm/msm/dp/dp_audio.c             | 30 ++++++++
  drivers/gpu/drm/msm/dp/dp_audio.h             |  3 +
- drivers/gpu/drm/msm/dp/dp_display.c           | 20 ++++++-
+ drivers/gpu/drm/msm/dp/dp_display.c           | 69 ++++++++++++++++++-
  drivers/gpu/drm/msm/dp/dp_display.h           |  2 +
- drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 ++++++++-
- 9 files changed, 155 insertions(+), 7 deletions(-)
+ drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 +++++++-
+ 9 files changed, 204 insertions(+), 7 deletions(-)
 
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 index 0a6be69a3e83..7249fa0fa31f 100644
@@ -228,10 +228,92 @@ index ce2342856adb..1760db85cdc6 100644
  
  
 diff --git a/drivers/gpu/drm/msm/dp/dp_display.c b/drivers/gpu/drm/msm/dp/dp_display.c
-index c0c150e2c575..be32a78684d2 100644
+index c0c150e2c575..c44cdb25e588 100644
 --- a/drivers/gpu/drm/msm/dp/dp_display.c
 +++ b/drivers/gpu/drm/msm/dp/dp_display.c
-@@ -700,6 +700,11 @@ static int msm_dp_display_post_enable(struct msm_dp *msm_dp_display)
+@@ -56,6 +56,8 @@ struct msm_dp_display_private {
+ 
+ 	struct mutex plugged_lock;
+ 	bool plugged;
++	/* caps and EDID were read since the last unplug; under plugged_lock */
++	bool sink_read;
+ 
+ 	struct drm_device *drm_dev;
+ 
+@@ -277,6 +279,8 @@ static int msm_dp_display_process_hpd_high(struct msm_dp_display_private *dp)
+ 	u8 dpcd[DP_RECEIVER_CAP_SIZE];
+ 	const struct drm_edid *drm_edid = NULL;
+ 
++	dp->sink_read = false;
++
+ 	rc = drm_dp_read_dpcd_caps(dp->aux, dpcd);
+ 	if (rc)
+ 		goto end;
+@@ -318,6 +322,8 @@ static int msm_dp_display_process_hpd_high(struct msm_dp_display_private *dp)
+ 
+ 	msm_dp_link_reset_phy_params_vx_px(dp->link);
+ 
++	dp->sink_read = !!drm_edid;
++
+ end:
+ 	drm_edid_free(drm_edid);
+ 	return rc;
+@@ -459,6 +465,7 @@ static int msm_dp_hpd_unplug_handle(struct msm_dp_display_private *dp)
+ 
+ 	guard(mutex)(&dp->plugged_lock);
+ 
++	dp->sink_read = false;
+ 	dp->panel->video_test = false;
+ 
+ 	msm_dp_aux_enable_xfers(dp->aux, false);
+@@ -503,6 +510,46 @@ static int msm_dp_hpd_unplug_handle(struct msm_dp_display_private *dp)
+ 	return 0;
+ }
+ 
++static int msm_dp_irq_hpd_handle(struct msm_dp_display_private *dp);
++
++/*
++ * "Connected" for a sink that was already read after it was plugged in and
++ * whose EDID is still attached (plugged alone is not enough: detect sets it
++ * before calling hpd_notify; a failed read must be retried; and the probe
++ * helper drops the EDID of a connector it sees disconnected, e.g. forced off,
++ * without an unplug here). External HPD (e.g. USB-C
++ * DP altmode through the aux-hpd bridge) bypasses the controller's HPD state
++ * machine, so every notification, IRQ_HPD pulses included, arrives as
++ * "connected", and connector detection calls hpd_notify too. Running the plug
++ * sequence again for each of them wakes the sink (DPCD 600h = D0) and makes
++ * the connector emit another hotplug event; a sink that keeps signalling then
++ * holds userspace in a probe loop that never gets to enable the output.
++ *
++ * Treat it as IRQ_HPD instead. With the link down there is nothing to
++ * maintain: only a downstream port change (e.g. a monitor behind a branch
++ * device) needs the sink to be read again.
++ */
++static void msm_dp_hpd_repeat_handle(struct msm_dp_display_private *dp)
++{
++	if (dp->msm_dp_display.power_on) {
++		msm_dp_irq_hpd_handle(dp);
++		return;
++	}
++
++	guard(mutex)(&dp->plugged_lock);
++
++	/* as in msm_dp_hpd_plug_handle(): the output may have been disabled */
++	msm_dp_aux_enable_xfers(dp->aux, true);
++	msm_dp_display_host_phy_init(dp);
++
++	if (!msm_dp_link_process_request(dp->link) &&
++	    (dp->link->sink_request & DS_PORT_STATUS_CHANGED))
++		msm_dp_display_process_hpd_high(dp);
++
++	drm_dbg_dp(dp->drm_dev, "repeated connect, link down, sink_request=0x%x\n",
++		   dp->link->sink_request);
++}
++
+ static int msm_dp_irq_hpd_handle(struct msm_dp_display_private *dp)
+ {
+ 	u32 sink_request;
+@@ -700,6 +747,11 @@ static int msm_dp_display_post_enable(struct msm_dp *msm_dp_display)
  	/* signal the connect event late to synchronize video and display */
  	msm_dp_display_handle_plugged_change(msm_dp_display, true);
  
@@ -243,7 +325,7 @@ index c0c150e2c575..be32a78684d2 100644
  	if (msm_dp_display->psr_supported)
  		msm_dp_ctrl_config_psr(dp->ctrl, dp->panel);
  
-@@ -715,8 +720,11 @@ static void msm_dp_display_audio_notify_disable(struct msm_dp_display_private *d
+@@ -715,8 +767,11 @@ static void msm_dp_display_audio_notify_disable(struct msm_dp_display_private *d
  		/* signal the disconnect event */
  		msm_dp_display_handle_plugged_change(msm_dp_display, false);
  		if (!wait_for_completion_timeout(&dp->audio_comp,
@@ -257,7 +339,7 @@ index c0c150e2c575..be32a78684d2 100644
  	}
  
  	msm_dp_display->audio_enabled = false;
-@@ -1521,6 +1529,14 @@ void msm_dp_display_atomic_disable(struct msm_dp *dp)
+@@ -1521,6 +1576,14 @@ void msm_dp_display_atomic_disable(struct msm_dp *dp)
  	if (!dp->power_on)
  		return;
  
@@ -272,6 +354,15 @@ index c0c150e2c575..be32a78684d2 100644
  	msm_dp_ctrl_push_idle(msm_dp_display->ctrl);
  }
  
+@@ -1623,6 +1686,8 @@ void msm_dp_bridge_hpd_notify(struct drm_bridge *bridge,
+ 			msm_dp_hpd_plug_handle(dp);
+ 		} else if (hpd_link_status == ISR_IRQ_HPD_PULSE_COUNT) {
+ 			msm_dp_irq_hpd_handle(dp);
++		} else if (READ_ONCE(dp->sink_read) && connector->edid_blob_ptr) {
++			msm_dp_hpd_repeat_handle(dp);
+ 		} else {
+ 			msm_dp_hpd_plug_handle(dp);
+ 		}
 diff --git a/drivers/gpu/drm/msm/dp/dp_display.h b/drivers/gpu/drm/msm/dp/dp_display.h
 index 83117e7619f3..a262d0da1137 100644
 --- a/drivers/gpu/drm/msm/dp/dp_display.h
