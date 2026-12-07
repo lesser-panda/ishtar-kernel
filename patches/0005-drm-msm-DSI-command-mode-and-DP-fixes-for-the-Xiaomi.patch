@@ -8,6 +8,7 @@ Origin: Xiaomi 13 (fuxi) mainline port by ilovecnxx, https://github.com/ilovecnx
 
 Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 ---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c      | 25 ++++++-
  drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c   | 58 ++++++++++++++++
  .../drm/msm/disp/dpu1/dpu_encoder_phys_vid.c  |  2 +
  drivers/gpu/drm/msm/disp/dpu1/dpu_hw_ctl.c    | 15 +++-
@@ -17,8 +18,52 @@ Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
  drivers/gpu/drm/msm/dp/dp_display.c           | 69 ++++++++++++++++++-
  drivers/gpu/drm/msm/dp/dp_display.h           |  2 +
  drivers/gpu/drm/msm/dsi/dsi_host.c            | 28 +++++++-
- 9 files changed, 204 insertions(+), 7 deletions(-)
+ drivers/gpu/drm/msm/msm_atomic.c              | 17 +----
+ 11 files changed, 227 insertions(+), 26 deletions(-)
 
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+index 77a2d1f6700d..13f7de9b377d 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -1516,6 +1516,19 @@ int dpu_crtc_check_mode_changed(struct drm_crtc_state *old_crtc_state,
+ 	    (!clone_mode_requested && clone_mode_enabled))
+ 		new_crtc_state->mode_changed = true;
+ 
++	/*
++	 * DSPP blocks are reserved only when CTM or GAMMA_LUT is set (see
++	 * dpu_crtc_get_topology()), so enabling or disabling color management
++	 * changes the hardware topology. Changing resources on an active CRTC
++	 * requires a full modeset; otherwise the CTL/LM blocks get swapped
++	 * underneath a running pipeline. If userspace did not allow a modeset,
++	 * drm_atomic_check_only() rejects the commit.
++	 */
++	if (new_crtc_state->enable &&
++	    (!!(old_crtc_state->ctm || old_crtc_state->gamma_lut) !=
++	     !!(new_crtc_state->ctm || new_crtc_state->gamma_lut)))
++		new_crtc_state->mode_changed = true;
++
+ 	return 0;
+ }
+ 
+@@ -1534,9 +1547,15 @@ static int dpu_crtc_atomic_check(struct drm_crtc *crtc,
+ 
+ 	bool needs_dirtyfb = dpu_crtc_needs_dirtyfb(crtc_state);
+ 
+-	/* don't reallocate resources if only ACTIVE has beeen changed */
+-	if (crtc_state->mode_changed || crtc_state->connectors_changed ||
+-	    crtc_state->color_mgmt_changed) {
++	/*
++	 * Don't reallocate resources if only ACTIVE or color management
++	 * values have changed. A change in DSPP requirements is turned into a
++	 * modeset by dpu_crtc_check_mode_changed(). Reallocating on a plain
++	 * color_mgmt_changed would move an active CRTC to different CTL/LM
++	 * blocks without a modeset, leaving the hardware scanning out through
++	 * stale CTL/LM state (SMMU faults, corrupted output, vblank timeouts).
++	 */
++	if (crtc_state->mode_changed || crtc_state->connectors_changed) {
+ 		rc = dpu_crtc_assign_resources(crtc, crtc_state);
+ 		if (rc < 0)
+ 			return rc;
 diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
 index 0a6be69a3e83..7249fa0fa31f 100644
 --- a/drivers/gpu/drm/msm/disp/dpu1/dpu_encoder.c
@@ -450,3 +495,31 @@ index 78f0fd259421..2ed69a316b80 100644
  	dsi_ctrl_enable(msm_host, phy_shared_timings, phy);
  
  	msm_host->power_on = true;
+diff --git a/drivers/gpu/drm/msm/msm_atomic.c b/drivers/gpu/drm/msm/msm_atomic.c
+index a8babf1dbe0d..7b480981becc 100644
+--- a/drivers/gpu/drm/msm/msm_atomic.c
++++ b/drivers/gpu/drm/msm/msm_atomic.c
+@@ -185,22 +185,7 @@ int msm_atomic_check(struct drm_device *dev, struct drm_atomic_commit *state)
+ {
+ 	struct msm_drm_private *priv = dev->dev_private;
+ 	struct msm_kms *kms = priv->kms;
+-	struct drm_crtc_state *old_crtc_state, *new_crtc_state;
+-	struct drm_crtc *crtc;
+-	int i, ret = 0;
+-
+-	/*
+-	 * FIXME: stop setting allow_modeset and move this check to the DPU
+-	 * driver.
+-	 */
+-	for_each_oldnew_crtc_in_state(state, crtc, old_crtc_state,
+-				      new_crtc_state, i) {
+-		if ((old_crtc_state->ctm && !new_crtc_state->ctm) ||
+-		    (!old_crtc_state->ctm && new_crtc_state->ctm)) {
+-			new_crtc_state->mode_changed = true;
+-			state->allow_modeset = true;
+-		}
+-	}
++	int ret = 0;
+ 
+ 	if (kms && kms->funcs && kms->funcs->check_mode_changed)
+ 		ret = kms->funcs->check_mode_changed(kms, state);
