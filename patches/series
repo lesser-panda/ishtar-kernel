@@ -12,5 +12,6 @@
 0012-clk-qcom-gcc-sm8550-keep-the-USB-GDSCs-in-retention-.patch
 0013-mfd-qcom-pm8008-register-only-the-regulators-when-th.patch
 0014-misc-fuxi-camera-power-sequencing.patch
-0015-ASoC-qcom-sc8280xp-SM8550-Xiaomi-speaker-and-microph.patch
-0016-power-supply-qcom_battmgr-Xiaomi-SM8550-firmware-shi.patch
+0015-ASoC-hdmi-codec-restart-a-running-stream-when-the-si.patch
+0016-ASoC-qcom-sc8280xp-SM8550-Xiaomi-speaker-and-microph.patch
+0017-power-supply-qcom_battmgr-Xiaomi-SM8550-firmware-shi.patch

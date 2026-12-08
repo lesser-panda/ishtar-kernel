@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 00:00:00 +0000
-Subject: [PATCH 09/16] Bluetooth: hci_sync: program the configured public
+Subject: [PATCH 09/17] Bluetooth: hci_sync: program the configured public
  address after every setup (WCN7850 forgot it at each power on)
 
 Origin: Xiaomi 13 Ultra (ishtar) bring-up, https://github.com/lesser-panda/ishtar-kernel.

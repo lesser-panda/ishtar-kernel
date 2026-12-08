@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 00:00:00 +0000
-Subject: [PATCH 12/16] clk: qcom: gcc-sm8550: keep the USB GDSCs in retention
+Subject: [PATCH 12/17] clk: qcom: gcc-sm8550: keep the USB GDSCs in retention
  (USB host survives system suspend)
 
 Origin: Xiaomi 13 Ultra (ishtar) bring-up, https://github.com/lesser-panda/ishtar-kernel.

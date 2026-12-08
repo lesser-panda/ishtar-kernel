@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 00:00:00 +0000
+Subject: [PATCH 15/17] ASoC: hdmi-codec: restart a running stream when the
+ sink is plugged again (DP audio after suspend)
+
+Origin: Xiaomi 13 Ultra (ishtar) bring-up, https://github.com/lesser-panda/ishtar-kernel.
+
+Signed-off-by: lesser-panda <40119257+lesser-panda@users.noreply.github.com>
+---
+ sound/soc/codecs/hdmi-codec.c | 41 +++++++++++++++++++++++++++++++++++
+ 1 file changed, 41 insertions(+)
+
+diff --git a/sound/soc/codecs/hdmi-codec.c b/sound/soc/codecs/hdmi-codec.c
+index bc59da295370..5074aea73d3a 100644
+--- a/sound/soc/codecs/hdmi-codec.c
++++ b/sound/soc/codecs/hdmi-codec.c
+@@ -12,6 +12,7 @@
+ #include <sound/pcm.h>
+ #include <sound/pcm_params.h>
+ #include <sound/soc.h>
++#include <sound/soc-dpcm.h>
+ #include <sound/tlv.h>
+ #include <sound/pcm_drm_eld.h>
+ #include <sound/hdmi-codec.h>
+@@ -287,6 +288,7 @@ struct hdmi_codec_priv {
+ 	unsigned int chmap_idx;
+ 	struct mutex lock;
+ 	bool busy;
++	struct snd_pcm_substream *playback;
+ 	struct snd_soc_jack *jack;
+ 	unsigned int jack_status;
+ 	u8 iec_status[AES_IEC958_STATUS_SIZE];
+@@ -491,6 +493,8 @@ static int hdmi_codec_startup(struct snd_pcm_substream *substream,
+ 	}
+ 
+ 	hcp->busy = true;
++	if (tx)
++		hcp->playback = substream;
+ 
+ 	return ret;
+ }
+@@ -510,6 +514,7 @@ static void hdmi_codec_shutdown(struct snd_pcm_substream *substream,
+ 	hcp->hcd.ops->audio_shutdown(dai->dev->parent, hcp->hcd.data);
+ 
+ 	guard(mutex)(&hcp->lock);
++	hcp->playback = NULL;
+ 	hcp->busy = false;
+ }
+ 
+@@ -953,6 +958,41 @@ static void hdmi_codec_jack_report(struct hdmi_codec_priv *hcp,
+ 	}
+ }
+ 
++/*
++ * A playback stream that kept running while the sink was gone was not
++ * delivered to it, and the source feeding the interface may not recover by
++ * itself. Report an xrun on the stream that userspace has open, so that it is
++ * prepared and started again for the sink that is back.
++ */
++static void hdmi_codec_restart_playback(struct hdmi_codec_priv *hcp)
++{
++	struct snd_soc_pcm_runtime *rtd;
++	struct snd_soc_card *card;
++	struct snd_soc_dpcm *dpcm;
++
++	scoped_guard(mutex, &hcp->lock) {
++		if (!hcp->playback)
++			return;
++		card = snd_soc_substream_to_rtd(hcp->playback)->card;
++	}
++
++	/* same lock order as a stream closing: DPCM first, then ours */
++	snd_soc_dpcm_mutex_lock(card);
++	scoped_guard(mutex, &hcp->lock) {
++		if (!hcp->playback)
++			break;
++		rtd = snd_soc_substream_to_rtd(hcp->playback);
++		if (!rtd->dai_link->no_pcm) {
++			snd_pcm_stop_xrun(hcp->playback);
++			break;
++		}
++		for_each_dpcm_fe(rtd, SNDRV_PCM_STREAM_PLAYBACK, dpcm)
++			snd_pcm_stop_xrun(snd_soc_dpcm_get_substream(dpcm->fe,
++						SNDRV_PCM_STREAM_PLAYBACK));
++	}
++	snd_soc_dpcm_mutex_unlock(card);
++}
++
+ static void plugged_cb(struct device *dev, bool plugged)
+ {
+ 	struct hdmi_codec_priv *hcp = dev_get_drvdata(dev);
+@@ -970,6 +1010,7 @@ static void plugged_cb(struct device *dev, bool plugged)
+ 				snd_show_eld(dev, &hcp->eld_parsed);
+ 		}
+ 		hdmi_codec_jack_report(hcp, SND_JACK_AVOUT);
++		hdmi_codec_restart_playback(hcp);
+ 	} else {
+ 		hdmi_codec_jack_report(hcp, 0);
+ 		memset(hcp->eld, 0, sizeof(hcp->eld));
